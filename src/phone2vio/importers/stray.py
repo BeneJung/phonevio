@@ -1,0 +1,76 @@
+"""Importer for Stray Scanner (iOS) sessions: rgb.mp4, odometry.csv, imu.csv, camera_matrix.csv."""
+
+from __future__ import annotations
+
+import csv
+from pathlib import Path
+
+import numpy as np
+
+from ..recording import Recording
+
+
+def looks_like_stray(root: Path) -> bool:
+    return all((root / n).is_file() for n in ("rgb.mp4", "odometry.csv", "imu.csv"))
+
+
+def _read_dict_csv(path: Path) -> dict[str, np.ndarray]:
+    with open(path, newline="") as fh:
+        reader = csv.reader(fh)
+        header = [h.strip() for h in next(reader)]
+        cols: list[list[float]] = [[] for _ in header]
+        for row in reader:
+            if len(row) < len(header):
+                continue
+            for i, v in enumerate(row[: len(header)]):
+                v = v.strip()
+                try:
+                    cols[i].append(float(v) if v else np.nan)
+                except ValueError:
+                    cols[i].append(np.nan)
+    return {h: np.array(c, dtype=np.float64) for h, c in zip(header, cols)}
+
+
+def load_stray(root: Path) -> Recording:
+    root = Path(root)
+    odo = _read_dict_csv(root / "odometry.csv")
+    imu = _read_dict_csv(root / "imu.csv")
+    to_ns = lambda s: np.round(s * 1e9).astype(np.int64)
+
+    frame_t = to_ns(odo["timestamp"])
+    accel = np.stack([imu["a_x"], imu["a_y"], imu["a_z"]], axis=1)
+    notes, warnings = [], []
+    # The app writes CMAccelerometerData unchanged (source checked 12 Nov 2026): unit g, and
+    # Core Motion's sign, which is minus the specific force (lying face up reads z = -1).
+    mag = float(np.median(np.linalg.norm(accel, axis=1))) if len(accel) else 0.0
+    if 0.5 < mag < 2.0:
+        accel = -accel * 9.80665
+        notes.append("accelerometer converted from Core Motion g to specific force in m/s^2")
+    else:
+        warnings.append(f"Accelerometer magnitude is {mag:.2f}; expected about 1 (unit g) from "
+                        "Stray Scanner. Values are used unchanged.")
+    # Each row pairs the latest accelerometer and gyroscope sample under one timestamp, so
+    # one of the two is up to a sample period old.
+    notes.append("accelerometer and gyroscope share one timestamp per row (app pairs the "
+                 "latest samples); up to one sample period of misalignment")
+    rec = Recording(
+        source="stray", root=root, video=root / "rgb.mp4",
+        frame_t_ns=frame_t, imu_t_ns=to_ns(imu["timestamp"]),
+        gyro=np.stack([imu["alpha_x"], imu["alpha_y"], imu["alpha_z"]], axis=1),
+        accel=accel, notes=notes, import_warnings=warnings,
+        ref_poses=np.column_stack(
+            [frame_t.astype(np.float64)] + [odo[k] for k in ("x", "y", "z", "qx", "qy", "qz", "qw")]
+        ),
+    )
+    if "fx" in odo:
+        rec.fx, rec.fy, rec.cx, rec.cy = odo["fx"], odo["fy"], odo["cx"], odo["cy"]
+    elif (root / "camera_matrix.csv").is_file():
+        K = np.loadtxt(root / "camera_matrix.csv", delimiter=",")
+        n = len(frame_t)
+        rec.fx, rec.fy = np.full(n, K[0, 0]), np.full(n, K[1, 1])
+        rec.cx, rec.cy = np.full(n, K[0, 2]), np.full(n, K[1, 2])
+        rec.import_warnings.append(
+            "No per-frame intrinsics in odometry.csv (old app version); using camera_matrix.csv."
+        )
+    rec.notes.append("Stray Scanner: ARKit poses available as reference trajectory")
+    return rec

@@ -1,0 +1,158 @@
+# phone2vio
+
+Record with your phone, run one command, see a VIO/SLAM trajectory.
+
+`phone2vio` takes a camera + IMU recording from a smartphone, checks it for everything that
+usually makes visual-inertial odometry fail, calibrates what it can without a calibration
+target, converts the data, runs ORB-SLAM3 in Docker and plots the result. When something is
+wrong it says what and how to fix it.
+
+VAMR mini-project 2026, University of Zurich. Status and open work: [docs/PLAN.md](docs/PLAN.md).
+
+## Quick start
+
+You need [Docker](https://docs.docker.com/get-docker/) (running), [uv](https://docs.astral.sh/uv/)
+and git. macOS (Apple Silicon or Intel) and Linux; Windows through WSL2 is untested.
+
+```bash
+git clone <repo-url> phone2vio && cd phone2vio
+uv sync                      # Python environment, about 30 s
+uv run phone2vio doctor      # checks Docker, memory, disk, tools
+uv run phone2vio setup       # builds the ORB-SLAM3 image, once, 20-25 min on an M2 Pro
+uv run phone2vio demo        # downloads a public iPhone recording (55 MB) and runs everything
+```
+
+`demo` needs no phone. If it ends with a trajectory plot, your computer is ready.
+
+![ORB-SLAM3 on the demo sequence against ARKit](docs/img/advio15.png)
+
+What `demo` produced on a MacBook Pro M2 Pro (11 Nov 2026): monocular-inertial ORB-SLAM3 on a
+52 s iPhone 6s office walk, 85-100 s from command to plot. Over four runs: 6-16 cm RMSE
+against ARKit on a 17-21 m path, metric scale off by 0.3-10 %, 74-95 % of frames tracked. The
+spread comes from ORB-SLAM3 being multi-threaded (it initialises at a different moment each
+run); making this repeatable is open work.
+
+Five public iPhone 15 Pro recordings (15 s object scans, Zenodo 10848124) also
+run monocular-inertial, in about 26 s each with 84-90 % of frames tracked. They have no
+reference trajectory, so there is no accuracy figure; self-calibration finds a time offset
+within 2 ms of zero and the expected mounting.
+
+The same sequence shows why the pipeline exists: its camera timestamps are 317 ms late
+relative to the IMU. Self-calibration finds and removes that. With `--no-selfcalib`,
+the inertial mode resets its map 17-18 times and never produces a trajectory; the pipeline
+reports that and falls back to monocular (no metric scale, 0.35-0.40 m error after scale
+alignment).
+
+## Your own recording
+
+1. **Record 30-120 s** on the phone ([docs/RECORDING.md](docs/RECORDING.md) has the 30-second
+   guide: landscape, slow figure-eight first, walk slowly, end where you started).
+
+   | iPhone | App | Install |
+   |---|---|---|
+   | With LiDAR (Pro models) | Stray Scanner (open source, MIT) | [App Store](https://apps.apple.com/us/app/stray-scanner/id1557051662). Also logs ARKit's trajectory, so the result comes with an accuracy figure |
+   | Without LiDAR | MARS Logger (open source) | Build [marslogger_ios](https://github.com/OSUPCVLab/marslogger_ios) with Xcode 16+ |
+   | Any, nothing installed | The browser | `uv run phone2vio receive`, experimental, see below |
+
+   Only open-source recording apps are part of this workflow. There is currently no
+   open-source App Store app for iPhones without LiDAR; closing that gap is open work
+   ([docs/PLAN.md](docs/PLAN.md)).
+
+2. **Get it into the `inbox/` folder** of this repo. AirDrop the recording to the laptop and
+   drag it into `inbox/`. A zip, the session folder, or the loose
+   files all work.
+
+3. **Run**
+
+   ```bash
+   uv run phone2vio run
+   ```
+
+   Every recording in `inbox/` that has no result yet is checked, calibrated and run, and the
+   trajectory plot opens. Run it again after dropping the next recording.
+
+Output goes to `runs/<session>/`: `trajectory.png`, the trajectory in TUM format
+(`f_inertial.txt`), the converted EuRoC dataset, the calibration that was used and where
+each value came from (`euroc/calibration.json`), the ORB-SLAM3 log, and `timing.json`.
+A folder elsewhere: `uv run phone2vio run <folder>`. Android over USB: `uv run phone2vio pull`.
+
+**Without a cable or AirDrop:** `uv run phone2vio receive` shows a QR code; the phone opens
+the page, uploads the recording, and the laptop runs it and sends the plot back to the phone.
+Phone and laptop must be on the same network (university Wi-Fi usually blocks this; use the
+phone's hotspot). The same page can record in the browser with no app at all. That part is
+experimental and has not run on a real phone: certificate warning once, motion sensors at
+about 60 Hz, no focus lock, and no camera intrinsics, so the focal length is a guess.
+
+## What `run` does
+
+| Step | What happens | Why |
+|---|---|---|
+| 1 Check | Frame count vs. timestamps, dropped frames, IMU rate and gaps, shared clock, accelerometer units and gravity, motion excitation, autofocus drift, exposure, texture, blur | Most failed VIO runs are bad recordings. Each finding comes with a fix |
+| 2 Self-calibrate | Camera-IMU time offset, mounting rotation and gyro bias from gyro vs. image motion; rolling-shutter readout time when observable | No calibration target needed. ORB-SLAM3 models neither time offset nor rolling shutter, so the offset must be removed beforehand |
+| 3 Convert | EuRoC/ASL folder; image timestamps shifted onto the IMU clock; frames resized | Standard input for ORB-SLAM3 and other systems |
+| 4 ORB-SLAM3 | Monocular-inertial in Docker, headless; falls back to monocular if inertial initialisation fails | No ROS, no local build |
+| 5 Result | Path length, start-to-end distance, plot; ATE against the phone's own tracker or ground truth when the recording has one | |
+
+Single steps: `phone2vio check <session>`, `phone2vio selfcalib <session>`.
+
+## Supported recordings
+
+| Source | Status |
+|---|---|
+| ADVIO dataset (iPhone 6s, with ARKit trajectory) | Tested; used by `demo` |
+| Stray Scanner (iOS, LiDAR models) | Written from the format documentation and the app's source; **not yet on a real recording** |
+| MARS Logger Android, legacy format | Tested on the authors' sample recordings |
+| MARS Logger Android (current) and iOS | Parser tested on synthetic files only |
+| Spectacular Rec data format | Importer for the openly documented format, used only to test on public iPhone 15 Pro recordings ([Zenodo 10848124](https://zenodo.org/records/10848124)): five sessions run monocular-inertial end to end. The app itself is closed source and not part of our workflow |
+| Browser recording (`receive`) | Receiver and importer tested with a simulated phone; the page itself has not run on a real phone |
+
+## When something goes wrong
+
+Run `uv run phone2vio doctor` (computer) and `uv run phone2vio check <session>` (recording).
+Common cases:
+
+| Message | Meaning and fix |
+|---|---|
+| Docker is not running | Start Docker Desktop and wait until it is ready |
+| The phone cannot open the address `receive` shows | Phone and laptop are not on the same network, or the network isolates devices: use the phone's hotspot. A firewall prompt on the laptop must be allowed |
+| These files are not a complete recording | The upload missed a file; the message lists what each app's session needs |
+| Build failed / compiler killed | Docker has too little memory: `phone2vio setup --jobs 1`, or raise Docker's memory limit to 8 GB |
+| Video has N frames but there are M timestamps | The video was re-encoded or trimmed, or belongs to another session |
+| Camera and IMU time ranges do not overlap | The phone stamps camera and IMU with different clocks |
+| Focal length varying (autofocus) | Tap to lock focus before recording |
+| Little excitation | Start the recording with a figure-eight motion |
+| No trajectory: the system never initialised | See [docs/RECORDING.md](docs/RECORDING.md); try `--mono` to confirm the video itself is trackable |
+
+## How the self-calibration works
+
+Angular velocity is measured twice: by the gyroscope, and by the camera (KLT tracks between
+frames, essential matrix, rotation). The magnitude of angular velocity does not depend on how
+the camera is mounted relative to the IMU, so cross-correlating the two magnitudes gives the
+time offset. With the offset known, an orthogonal Procrustes fit between the two 3-D signals
+gives the mounting rotation and the gyro bias, and the offset is refined on the full residual.
+Phones mount camera and IMU axis-aligned, so the rotation is snapped to the nearest of the 24
+axis-aligned rotations; this also detects portrait-encoded video and front cameras. For the
+rolling shutter, every tracked feature is assigned its own row time and the readout time is
+fitted so that gyro-predicted and observed feature motion agree.
+
+Convention, same as Kalibr: `t_imu = t_cam + td`.
+
+## Development
+
+```bash
+uv sync --extra dev
+uv run pytest                                    # includes a simulated rolling-shutter recording
+uv run phone2vio simulate /tmp/sim --td-ms 30    # synthetic session with known ground truth
+```
+
+Layout: `src/phone2vio/importers` (one file per app or format), `checks.py`, `selfcalib/`, `export/`,
+`configs/`, `runners/`, `evaluate.py`, `doctor.py`, `webrec/` (server behind `receive`), `cli.py`; `docker/orbslam3`; `docs/`.
+Background and sources: [docs/RESEARCH.md](docs/RESEARCH.md).
+
+## Limitations
+
+- ORB-SLAM3 has no rolling-shutter model. Fast rotation degrades accuracy; record slowly.
+- Lens distortion is assumed zero and the camera-IMU translation is assumed zero.
+- IMU noise values are generic phone values, not per device.
+- Readout-time estimation needs fast rotation and an IMU rate of 100 Hz or more.
+- The Kalibr path (target-based reference calibration) is not implemented yet.

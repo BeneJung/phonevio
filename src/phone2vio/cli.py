@@ -1,0 +1,468 @@
+"""Command line interface."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import time
+from dataclasses import replace
+from pathlib import Path
+
+import numpy as np
+import typer
+from rich.progress import Progress
+
+from . import checks as chk
+from .calib import Calibration, default_calibration
+from .importers import UnknownFormatError, load_recording
+from .report import console, print_findings
+
+app = typer.Typer(add_completion=False, no_args_is_help=True,
+                  help="From a smartphone recording to a VIO/SLAM demo.")
+REPO = Path(__file__).resolve().parents[2]
+
+
+def _load(session: Path):
+    try:
+        return load_recording(session)
+    except (UnknownFormatError, FileNotFoundError, FileExistsError, ValueError) as e:
+        console.print(f"[bold red]Cannot read the recording:[/bold red] {e}", highlight=False)
+        raise typer.Exit(2)
+
+
+def _bar(label: str):
+    prog = Progress(transient=True, console=console)
+    task = prog.add_task(label, total=1)
+
+    def update(i: int, n: int) -> None:
+        prog.update(task, completed=i + 1, total=max(n, 1))
+    return prog, update
+
+
+@app.command()
+def doctor():
+    """Check that this computer is ready (Docker, image, tools)."""
+    from .doctor import run_doctor
+    worst = print_findings(run_doctor(Path.cwd()), "Computer")
+    raise typer.Exit(1 if worst == chk.ERROR else 0)
+
+
+@app.command()
+def setup(jobs: int = typer.Option(2, help="Compile jobs for ORB-SLAM3 (2.5 GB RAM each).")):
+    """Build the ORB-SLAM3 Docker image (once, 20-25 minutes)."""
+    ctx = REPO / "docker" / "orbslam3"
+    if not (ctx / "Dockerfile").is_file():
+        console.print(f"[red]Dockerfile not found at {ctx}. Run from a git checkout.[/red]")
+        raise typer.Exit(2)
+    rc = subprocess.call(["docker", "build", "--build-arg", f"SLAM_JOBS={jobs}",
+                          "-t", "phone2vio/orbslam3", str(ctx)])
+    if rc != 0:
+        console.print("[bold red]Build failed.[/bold red] If the compiler was killed, Docker ran "
+                      "out of memory: retry with `phone2vio setup --jobs 1` or give Docker more RAM.")
+    raise typer.Exit(rc)
+
+
+@app.command()
+def check(session: Path, no_decode: bool = typer.Option(False, help="Skip image checks.")):
+    """Inspect a recording and report anything that would make VIO fail."""
+    rec = _load(session)
+    findings, _ = chk.run_checks(rec, decode=not no_decode)
+    worst = print_findings(findings, f"Recording {rec.root.name}")
+    raise typer.Exit(1 if worst == chk.ERROR else 0)
+
+
+def _selfcalib(rec, info, calib: Calibration, search: float, seconds: float):
+    from .selfcalib.gyro_visual import calibrate, extract_visual_motion
+    prog, update = _bar("Tracking image motion")
+    with prog:
+        vm = extract_visual_motion(rec, calib.camera, max_seconds=seconds, progress=update)
+    return calibrate(rec, vm, search_s=search)
+
+
+def _print_selfcalib(res, calib: Calibration) -> None:
+    console.rule("Self-calibration (gyro vs. image motion)")
+    p = lambda s: console.print(s, highlight=False)
+    p(f"time offset       {res.td_s * 1e3:+7.2f} ms  (+-{res.td_std_s * 1e3:.2f}; halves "
+      f"{res.td_halves_s[0] * 1e3:+.1f} / {res.td_halves_s[1] * 1e3:+.1f}; metadata-based "
+      f"prior {calib.td_s * 1e3:+.1f})")
+    R = np.array(res.R_imu_cam_snapped)
+    nominal = np.allclose(R, np.array(calib.R_imu_cam))
+    p(f"camera-IMU rot.   {res.snap_angle_deg:.1f} deg from axis-aligned mounting "
+      f"{R.astype(int).tolist()} ({'= nominal' if nominal else 'DIFFERS from nominal'})")
+    p(f"gyro bias         {np.round(res.gyro_bias, 4).tolist()} rad/s")
+    if res.readout_s is not None and res.readout_observable:
+        p(f"rolling shutter   readout {res.readout_s * 1e3:.1f} ms along image {res.readout_axis} "
+          f"(explains {res.readout_cost_gain * 100:.0f} % more image motion than a global "
+          f"shutter; value in use: {calib.readout_s * 1e3:.1f} ms)")
+    else:
+        p("rolling shutter   readout not observable in this recording (needs faster rotation "
+          "or a higher IMU rate)")
+    p(f"fit quality       correlation {res.correlation:.2f}, residual "
+      f"{res.residual_rms:.3f} rad/s, {res.n_pairs} frame pairs")
+    for m in res.messages:
+        console.print(f"[yellow]\\[WARN][/yellow] {m}", highlight=False)
+
+
+def _apply_selfcalib(res, calib: Calibration) -> Calibration:
+    """Adopt self-calibration values only where the estimate is trustworthy."""
+    prov = dict(calib.provenance)
+    out = calib
+    if res.correlation >= 0.6 and np.isfinite(res.td_std_s) and res.td_std_s < 0.003:
+        out = replace(out, td_s=float(res.td_s))
+        prov["td_s"] = "self-calibration (gyro vs. image motion)"
+    if res.snap_angle_deg < 8.0 and res.axis_excitation[1] >= 0.08:
+        out = replace(out, R_imu_cam=np.array(res.R_imu_cam_snapped).tolist())
+        prov["R_imu_cam"] = "self-calibration, snapped to axis-aligned mounting"
+    return replace(out, provenance=prov)
+
+
+@app.command()
+def selfcalib(session: Path,
+              search: float = typer.Option(0.5, help="Time offset search range [s]."),
+              seconds: float = typer.Option(60.0, help="Seconds of video to use.")):
+    """Estimate time offset, camera-IMU rotation and rolling-shutter readout, no target."""
+    rec = _load(session)
+    _, info = chk.run_checks(rec, decode=False)
+    calib = default_calibration(rec, info)
+    try:
+        res = _selfcalib(rec, info, calib, search, seconds)
+    except ValueError as e:
+        console.print(f"[bold red]Self-calibration failed:[/bold red] {e}")
+        raise typer.Exit(1)
+    _print_selfcalib(res, calib)
+
+
+def _open_file(path: Path) -> None:
+    import platform
+    import shutil
+    opener = {"Darwin": "open", "Linux": "xdg-open"}.get(platform.system())
+    if opener and shutil.which(opener):
+        subprocess.run([opener, str(path)], capture_output=True)
+
+
+def _inbox_sessions(inbox: Path) -> list[Path]:
+    """Sessions in the inbox folder: sub-folders, zips (unpacked in place) and loose files."""
+    import zipfile
+
+    from .importers import find_session, is_session
+    from .webrec.server import _safe_extract
+
+    inbox.mkdir(parents=True, exist_ok=True)
+    if is_session(inbox):  # files were dragged in without their folder
+        sub = inbox / f"session-{time.strftime('%Y%m%d-%H%M%S')}"
+        sub.mkdir()
+        for f in [f for f in inbox.iterdir() if f.is_file() and not f.name.startswith(".")
+                  and f.suffix.lower() != ".zip"]:
+            f.rename(sub / f.name)
+        console.print(f"[dim]\\[info][/dim] Loose files in {inbox} moved to {sub.name}/",
+                      highlight=False)
+    for z in sorted(inbox.glob("*.zip")):
+        target = inbox / z.stem
+        if target.exists():
+            continue
+        try:
+            target.mkdir()
+            _safe_extract(z, target)
+        except (OSError, ValueError, zipfile.BadZipFile) as e:
+            console.print(f"[yellow]\\[WARN][/yellow] Cannot unpack {z.name}: {e}",
+                          highlight=False)
+    out: list[Path] = []
+    for d in sorted(p for p in inbox.iterdir() if p.is_dir() and not p.name.startswith(".")):
+        session = find_session(d)
+        if session is not None:
+            out.append(session)
+        elif any(d.iterdir()):
+            console.print(f"[yellow]\\[WARN][/yellow] {d.name}/ is not a complete recording. "
+                          "MARS Logger needs gyro_accel.csv, movie_metadata.csv and the video; "
+                          "Stray Scanner needs rgb.mp4, odometry.csv and imu.csv.",
+                          highlight=False)
+    return out
+
+
+@app.command()
+def run(session: Path = typer.Argument(None, help="Session folder. Without it, every new "
+                                       "recording in the inbox folder is processed."),
+        out: Path = typer.Option(None, help="Output folder (default: runs/<session name>)."),
+        mono: bool = typer.Option(False, help="Monocular only (no IMU)."),
+        no_selfcalib: bool = typer.Option(False, help="Use metadata/nominal values only."),
+        calibration: Path = typer.Option(None, help="calibration.json to use instead."),
+        min_side: int = typer.Option(480, help="Shorter image side after resizing [px]."),
+        force: bool = typer.Option(False, help="Continue despite failed checks."),
+        inbox: Path = typer.Option(Path("inbox"), help="Folder you drop recordings into."),
+        again: bool = typer.Option(False, help="Inbox mode: also redo finished recordings."),
+        no_open: bool = typer.Option(False, help="Do not open the plot at the end.")):
+    """Full pipeline: check, self-calibrate, convert, run ORB-SLAM3, plot.
+
+    Without SESSION: drop recordings (folders or zips, e.g. from AirDrop) into ./inbox and
+    run this; everything new in there is processed.
+    """
+    if session is not None:
+        _run_one(session, out, mono, no_selfcalib, calibration, min_side, force, no_open)
+        return
+    sessions = _inbox_sessions(inbox)
+    todo = [s for s in sessions
+            if again or not (Path("runs") / s.name / "trajectory.png").is_file()]
+    if not todo:
+        console.print(
+            f"Nothing new in {inbox.resolve()}"
+            + (f" ({len(sessions)} recording(s) already done; --again repeats them)."
+               if sessions else ".")
+            + "\nDrop a recording there (the session folder or a zip, e.g. straight from "
+            "AirDrop) and run this again.", highlight=False)
+        raise typer.Exit(0 if sessions else 1)
+    failed = []
+    for k, s in enumerate(todo, 1):
+        console.rule(f"[bold]Recording {k} of {len(todo)}: {s.name}[/bold]")
+        try:
+            _run_one(s, None, mono, no_selfcalib, calibration, min_side, force, no_open)
+        except typer.Exit as e:
+            if e.exit_code not in (0, None):
+                failed.append(s.name)
+    if len(todo) > 1:
+        console.rule("Summary")
+        for s in todo:
+            mark = "[bold red]failed[/bold red]" if s.name in failed else "[green]ok[/green]"
+            console.print(f"  {mark}  {s.name}  -> runs/{s.name}/", highlight=False)
+    if failed:
+        raise typer.Exit(1)
+
+
+def _run_one(session: Path, out: Path | None, mono: bool, no_selfcalib: bool,
+             calibration: Path | None, min_side: int, force: bool, no_open: bool) -> None:
+    from .configs.orbslam3 import write_orbslam3_yaml
+    from .evaluate import evaluate
+    from .export.euroc import export_euroc
+    from .runners.orbslam3 import docker_running, image_available, run_orbslam3
+
+    timing: dict[str, float] = {}
+    t_start = time.time()
+    rec = _load(session)
+    out = out or Path("runs") / rec.root.name
+    out.mkdir(parents=True, exist_ok=True)
+
+    t0 = time.time()
+    findings, info = chk.run_checks(rec)
+    worst = print_findings(findings, f"1/5  Recording {rec.root.name}")
+    timing["check"] = time.time() - t0
+    if worst == chk.ERROR and not force:
+        console.print("Fix the problems above, or rerun with --force to try anyway.")
+        raise typer.Exit(1)
+    if not docker_running():
+        console.print("[bold red]Docker is not running.[/bold red] Start Docker Desktop (Linux: "
+                      "`sudo systemctl start docker`), wait until it is ready, and run this "
+                      "again.")
+        raise typer.Exit(1)
+    if not image_available():
+        console.print("[bold red]The ORB-SLAM3 image is not built.[/bold red] Run "
+                      "`phone2vio setup` first (`phone2vio doctor` checks everything).")
+        raise typer.Exit(1)
+
+    t0 = time.time()
+    calib = Calibration.from_json(calibration) if calibration else default_calibration(rec, info)
+    if not no_selfcalib and not calibration:
+        try:
+            res = _selfcalib(rec, info, calib, 0.5, 60.0)
+            _print_selfcalib(res, calib)
+            calib = _apply_selfcalib(res, calib)
+        except ValueError as e:
+            console.print(f"[yellow]\\[WARN][/yellow] Self-calibration skipped: {e}")
+    timing["selfcalib"] = time.time() - t0
+    console.rule("2/5  Calibration in use")
+    for k, v in calib.provenance.items():
+        console.print(f"  {k:<10} {v}", highlight=False)
+
+    t0 = time.time()
+    console.rule("3/5  Convert to EuRoC format")
+    prog, update = _bar("Extracting frames")
+    with prog:
+        calib_x = export_euroc(rec, info, calib, out / "euroc", min_side=min_side,
+                               progress=update)
+    exp = json.loads((out / "euroc" / "export_info.json").read_text())
+    console.print(f"  {exp['frames']} frames at {exp['fps']:.1f} fps, "
+                  f"{calib_x.camera.width}x{calib_x.camera.height}, {exp['imu_samples']} IMU "
+                  f"samples -> {out / 'euroc'}", highlight=False)
+    write_orbslam3_yaml(calib_x, exp["fps"], out / "orbslam3.yaml")
+    timing["convert"] = time.time() - t0
+
+    console.rule("4/5  ORB-SLAM3")
+    modes = [False] if mono else [True, False]
+    result = None
+    for inertial in modes:
+        label = "monocular-inertial" if inertial else "monocular"
+        t0 = time.time()
+        with console.status(f"Running ORB-SLAM3 ({label}) on {exp['frames']} frames..."):
+            result = run_orbslam3(out / "euroc", out / "orbslam3.yaml", out, inertial=inertial)
+        timing[f"orbslam3_{'inertial' if inertial else 'mono'}"] = time.time() - t0
+        if result.ok:
+            console.print(f"[green]\\[ ok ][/green] {label}: {result.n_poses} poses "
+                          f"({result.coverage * 100:.0f} % of frames) in {result.seconds:.0f} s",
+                          highlight=False)
+            break
+        console.print(f"[bold red]\\[FAIL][/bold red] {label}", highlight=False)
+        for p in result.problems:
+            console.print(f"       [dim]-> {p}[/dim]", highlight=False)
+        console.print(f"       [dim]-> log: {result.log}[/dim]", highlight=False)
+        if inertial and len(modes) > 1:
+            console.print("  Falling back to monocular (no metric scale).")
+
+    timing["total"] = time.time() - t_start
+    (out / "timing.json").write_text(json.dumps(timing, indent=2))
+    if result is None or result.trajectory is None:
+        console.print("[bold red]No trajectory.[/bold red] See the hints above and "
+                      "docs/RECORDING.md for how to record.")
+        raise typer.Exit(1)
+
+    console.rule("5/5  Result")
+    ref = out / "euroc" / "reference_tum.txt"
+    summary = evaluate(result.trajectory, out, ref if ref.is_file() else None,
+                       title=f"{rec.root.name} ({rec.source})")
+    unit = "m" if result.trajectory.name.startswith("f_inertial") else "units (no scale)"
+    console.print(f"  path length {summary['path_length']:.2f} {unit}, start-to-end distance "
+                  f"{summary['start_end_distance']:.2f}", highlight=False)
+    if "ate_rmse_se3" in summary:
+        console.print(f"  vs. phone tracker: ATE {summary['ate_rmse_se3']:.3f} m (SE3), "
+                      f"{summary['ate_rmse_sim3']:.3f} m (Sim3), scale "
+                      f"{summary['scale_est_to_ref']:.3f}", highlight=False)
+    console.print(f"  plot: {out / 'trajectory.png'}\n  total time {timing['total']:.0f} s",
+                  highlight=False)
+    if not no_open:
+        _open_file(out / "trajectory.png")
+
+
+@app.command()
+def demo(dest: Path = typer.Option(Path("data"), help="Where to store the sample.")):
+    """Download a public iPhone recording (ADVIO 15, 55 MB) and run the full pipeline on it."""
+    import urllib.request
+    import zipfile
+    url = "https://zenodo.org/api/records/1476931/files/advio-15.zip/content"
+    seq = dest / "advio-15"
+    if not (seq / "iphone" / "frames.mov").is_file():
+        dest.mkdir(parents=True, exist_ok=True)
+        archive = dest / "advio-15.zip"
+        console.print(f"Downloading {url}")
+        try:
+            urllib.request.urlretrieve(url, archive)
+            with zipfile.ZipFile(archive) as zf:
+                zf.extractall(dest)
+        except (OSError, zipfile.BadZipFile) as e:
+            console.print(f"[bold red]Download failed:[/bold red] {e}. Check the network "
+                          f"connection, or download the file by hand into {dest}.")
+            raise typer.Exit(1)
+        archive.unlink()
+    _run_one(seq, None, False, False, None, 480, False, False)
+
+
+@app.command()
+def receive(dest: Path = typer.Option(Path("inbox"), help="Where received recordings go."),
+          port: int = typer.Option(8000, help="Port of the upload page."),
+          https_port: int = typer.Option(8443, help="Port of the in-browser recorder."),
+          no_open: bool = typer.Option(False, help="Do not open the plot when a run ends."),
+          once: bool = typer.Option(False, help="Exit after the first recording.")):
+    """Show a QR code; the phone uploads a recording (or records in its browser) and it runs."""
+    import queue
+
+    import segno
+
+    from .runners.orbslam3 import docker_running, image_available
+    from .webrec import Hub, Job, start_servers
+
+    hub = Hub(dest)
+    try:
+        http_url, https_url, problems = start_servers(
+            hub, port, https_port, Path.home() / ".cache" / "phone2vio")
+    except RuntimeError as e:
+        console.print(f"[bold red]{e}[/bold red]", highlight=False)
+        raise typer.Exit(1)
+    if not docker_running():
+        problems.append("Docker is not running; recordings will be received but cannot run. "
+                        "Start Docker Desktop.")
+    elif not image_available():
+        problems.append("The ORB-SLAM3 image is not built yet; recordings will be received but "
+                        "cannot run. Run `phone2vio setup` in another terminal.")
+
+    console.rule("phone2vio is waiting for a recording")
+    segno.make(http_url, error="m").terminal(compact=True)  # prints the QR code
+    console.print(f"  [bold]1. Upload:[/bold]  scan the code with the phone camera, or open "
+                  f"[bold]{http_url}[/bold]\n"
+                  + (f"  [bold]2. No app:[/bold]  record in the browser at {https_url} "
+                     "(experimental; accept the certificate warning once)\n" if https_url else "")
+                  + "  Phone and laptop must be on the same network. University Wi-Fi often "
+                  "blocks this:\n  use the phone's hotspot instead. Stop with Ctrl-C.",
+                  highlight=False)
+    for p in problems:
+        console.print(f"[yellow]\\[WARN][/yellow] {p}", highlight=False)
+
+    def process(job: Job) -> None:
+        name = job.path.name if job.path.name not in ("", "Downloads") else "session"
+        out = Path("runs") / name
+        console.rule(f"New recording ({job.origin}): {job.path}")
+        hub.set_status(job.session_id, "processing", "Processing on the laptop...")
+        try:
+            _run_one(job.path, out, False, False, None, 480, False, no_open)
+            ok, why = True, ""
+        except typer.Exit as e:
+            ok, why = e.exit_code in (0, None), "see the laptop for the reason"
+        except Exception as e:  # noqa: BLE001 - keep waiting for the next recording
+            console.print(f"[bold red]Unexpected error:[/bold red] {type(e).__name__}: {e}",
+                          highlight=False)
+            ok, why = False, f"{type(e).__name__}: {e}"
+        plot = out / "trajectory.png"
+        if ok and plot.is_file():
+            detail = ""
+            summary = out / "summary.json"
+            if summary.is_file():
+                sm = json.loads(summary.read_text())
+                detail = (f"path length {sm.get('path_length', float('nan')):.2f}, start-to-end "
+                          f"{sm.get('start_end_distance', float('nan')):.2f}")
+                if "ate_rmse_se3" in sm:
+                    detail += f"\nATE vs. phone tracker {sm['ate_rmse_se3']:.3f} m"
+            hub.set_status(job.session_id, "done", "Done.", detail, image=plot)
+        else:
+            hub.set_status(job.session_id, "failed", "The run failed.", why)
+        console.rule("Waiting for the next recording")
+
+    try:
+        while True:
+            try:
+                job = hub.jobs.get(timeout=1.0)
+            except queue.Empty:
+                continue
+            process(job)
+            if once:
+                break
+    except KeyboardInterrupt:
+        console.print("Stopped.")
+
+
+@app.command()
+def simulate(out: Path, seconds: float = 20.0, td_ms: float = 12.0, readout_ms: float = 20.0):
+    """Write a synthetic rolling-shutter recording with known ground truth (for testing)."""
+    from .simulate import SimConfig
+    from .simulate import simulate as sim
+    truth = sim(out, SimConfig(duration_s=seconds, td_s=td_ms * 1e-3,
+                               readout_s=readout_ms * 1e-3))
+    console.print(f"Wrote {out}; centre-row time offset {truth['td_center_row_s'] * 1e3:.1f} ms")
+
+
+@app.command()
+def pull(dest: Path = typer.Option(Path("data"), help="Where to store sessions."),
+         all_sessions: bool = typer.Option(False, "--all", help="Pull every session.")):
+    """Copy the latest MARS Logger session from a connected Android phone."""
+    from .pull import PullError, list_sessions, pull_session
+    try:
+        sessions = list_sessions()
+        if not sessions:
+            console.print("[yellow]No MARS Logger sessions on the phone.[/yellow] In newer app "
+                          "versions use Settings > Export Recording Data first.")
+            raise typer.Exit(1)
+        for remote in (sessions if all_sessions else sessions[-1:]):
+            local = pull_session(remote, dest)
+            console.print(f"Pulled {remote} -> {local}", highlight=False)
+        console.print(f"Next: phone2vio run '{local}'", highlight=False)
+    except PullError as e:
+        console.print(f"[bold red]{e}[/bold red]", highlight=False)
+        raise typer.Exit(1)
+
+
+if __name__ == "__main__":
+    app()
