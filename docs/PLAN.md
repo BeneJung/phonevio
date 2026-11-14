@@ -55,7 +55,7 @@ Not done, most important first:
 - Rolling shutter: the readout time is estimated in simulation only, and nothing compensates
   for it.
 - Kalibr wrapper; comparison of self-calibration against Kalibr.
-- Prebuilt Docker image; second VIO system; experiments; report.
+- Prebuilt Docker image; experiments; report.
 - iPhones without LiDAR have no open-source App Store app. Candidates: a pull request to Stray
   Scanner that makes depth optional (its encoder already tolerates missing depth; the block is
   one capability check), MARS Logger built with Xcode, or our in-browser recorder (`receive`
@@ -81,7 +81,6 @@ comes first.
 - Record the dataset: per phone, 3 scenes (desk loop, corridor loop, outdoor loop) x 2 styles
   (careful, careless), each ending at the start point. Target 20+ sessions.
 - Own `docs/RECORDING.md` and the device compatibility table.
-- Afterwards: the open-source route for iPhones without LiDAR.
 
 ### WP-C Kalibr reference calibration
 - `phone2vio kalibr`: export a ROS 1 bag (pure-Python `rosbags`), run Kalibr in Docker
@@ -95,12 +94,10 @@ comes first.
 - Output: one Kalibr calibration per phone, to compare with self-calibration and to measure
   how much accuracy the zero-calibration path gives up.
 
-### WP-D Packaging, second system, evaluation
+### WP-D Packaging and evaluation
 - Prebuilt multi-arch image on GHCR via GitHub Actions, so `setup` becomes a pull; CI running
   the tests.
 - Test the whole flow on the team's Macs; fix what breaks. Linux and Windows are not tested.
-- Second VIO system for comparison: OpenVINS (online calibration) first; VINS-Mono (rolling
-  shutter model) if time allows.
 - Experiments and figures (below).
 
 ## Experiments for the report
@@ -118,16 +115,18 @@ comes first.
 
 ## Schedule
 
-| Date | Milestone |
-|---|---|
-| Sun 22 Nov | **M1** Everyone has access to the repo and runs `doctor` and the ADVIO demo. First recordings from at least two of our iPhone models run through `phone2vio run`. Kalibr runs in Docker on one laptop. |
-| Sun 6 Dec | **M2** Kalibr wrapper done; one Kalibr calibration per phone. Rolling shutter examined on real data. Prebuilt image. Dataset recorded. |
-| Sun 20 Dec | **M3** All experiments done, figures final. Feature freeze. Report draft complete. |
-| Mon 28 Dec | Report and README reviewed by everyone; fresh-user test repeated on the final README. |
-| Sat 2 Jan | **M4** Submission package ready (two days of buffer; exam on 7 Jan). |
-| Mon 4 Jan | Submit. |
+Proposal: finish before Christmas. The official deadline (Mon 4 Jan) stays as buffer.
 
-Weekly 20-minute sync; work tracked as GitHub issues, one per bullet above.
+| Week ending | Goal | Done when |
+|---|---|---|
+| Sun 22 Nov | Own recording runs | Everyone runs `doctor` and the ADVIO demo. Recordings from at least two of our iPhones run through `phone2vio run`. ORB-SLAM3 pinned to a commit. Kalibr starts in Docker. |
+| Sun 29 Nov | Data and building blocks | Dataset recorded (20+ sessions). `phone2vio kalibr` works. Readout time estimated on real recordings. Prebuilt image. |
+| Sun 6 Dec | Experiments | Feature freeze. All experiments run; two people outside the team have tried the demo. |
+| Sun 13 Dec | Report and README | Figures final, report draft complete, README final. |
+| Sun 20 Dec | Done | Everyone has read it; fresh-user test repeated on the final README. Submit on 21 or 22 Dec. |
+
+Dropped to make this fit: OpenVINS as a second system, and iPhones without LiDAR (named as a
+limitation in the report).
 
 ## Settled and open
 
@@ -140,18 +139,14 @@ Open, for the team to decide (no requirement given):
    images before ORB-SLAM3?
 2. Do we want a methodological contribution beyond integration and target-free
    self-calibration?
-3. iPhones without LiDAR: support Pro models only, get Stray Scanner changed, MARS Logger via
-   Xcode, or the browser recorder?
-
 Kalibr stays the reference we compare against, and ARKit pose stays the accuracy reference.
 
 ## Risks
 
 | Risk | Mitigation |
 |---|---|
-| ORB-SLAM3 inertial initialisation fails on phone data | Recording guide, automatic monocular fallback, OpenVINS as second system |
+| ORB-SLAM3 inertial initialisation fails on phone data | Recording guide, automatic monocular fallback |
 | Our own recordings do not run through | Test first; fix the importers |
 | Rolling shutter stays unhandled | Clarify the expectation; at least estimate it, measure its effect and report it |
-| No convenient open-source route for iPhones without LiDAR | Pull request to Stray Scanner; until then MARS Logger via Xcode or the browser recorder; name it as a limitation |
 | Kalibr on Apple Silicon is slow or broken | Run it on an x86 laptop; it is a reference, not on the demo path |
-| Exam preparation collides with the project | Feature freeze on 20 Dec, submission package on 2 Jan |
+| We do not finish before Christmas | The official deadline is 4 Jan; the time in between is buffer |
