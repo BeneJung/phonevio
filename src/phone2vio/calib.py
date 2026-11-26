@@ -30,6 +30,9 @@ class Calibration:
     imu_rate_hz: float
     imu_noise: dict[str, float]
     provenance: dict[str, str] = field(default_factory=dict)
+    # Direction the shutter sweeps (+v: top to bottom rows); None when unknown.
+    readout_axis: str | None = None
+    gyro_bias: list[float] = field(default_factory=lambda: [0.0, 0.0, 0.0])  # rad/s, IMU frame
 
     def to_json(self, path: Path) -> None:
         path.write_text(json.dumps(asdict(self), indent=2))
@@ -50,8 +53,11 @@ def default_calibration(rec: Recording, info: VideoInfo) -> Calibration:
     readout = rec.median_or_none("readout_ns")
     if readout and readout > 0:
         readout_s, prov["readout_s"] = readout * 1e-9, "camera metadata"
+        # Logged readout comes from Android's camera API, whose frames are sensor-oriented.
+        axis = "+v"
     else:
         readout_s, prov["readout_s"] = DEFAULT_READOUT_S, "default (not reported by platform)"
+        axis = None
     exposure = rec.median_or_none("exposure_ns") or 0.0
     if rec.frame_time_reference == "exposure_start":
         td = 0.5 * exposure * 1e-9 + 0.5 * readout_s
@@ -63,4 +69,4 @@ def default_calibration(rec: Recording, info: VideoInfo) -> Calibration:
     return Calibration(camera=cam, distortion=[0.0, 0.0, 0.0, 0.0],
                        R_imu_cam=R_IMU_CAM_REAR.tolist(), t_imu_cam=[0.0, 0.0, 0.0], td_s=td,
                        readout_s=readout_s, imu_rate_hz=rate, imu_noise=dict(PHONE_IMU_NOISE),
-                       provenance=prov)
+                       provenance=prov, readout_axis=axis)

@@ -91,7 +91,7 @@ about 60 Hz, no focus lock, and no camera intrinsics, so the focal length is a g
 |---|---|---|
 | 1 Check | Frame count vs. timestamps, dropped frames, IMU rate and gaps, shared clock, accelerometer units and gravity, motion excitation, IMU noise and gyro bias if the phone lay still, autofocus drift, plausibility of the intrinsics (square pixels, principal point, field of view), exposure, motion blur and rolling-shutter skew predicted from the gyro (pixels, with the time spans that are too fast), image noise (low light), texture count and coverage, repetitive texture, blur (measured after smoothing, so that noise does not pass for sharpness) | Most failed VIO runs are bad recordings. Each finding comes with a fix |
 | 2 Image motion + self-calibrate | KLT tracking checks the VO assumptions that need motion: overlap between frames, a static scene, parallax at the start. Then camera-IMU time offset, mounting rotation and gyro bias from gyro vs. image motion (rotation-only or essential-matrix model per frame pair); rolling-shutter readout time when observable | No calibration target needed. ORB-SLAM3 models neither time offset nor rolling shutter, so the offset must be removed beforehand |
-| 3 Convert | EuRoC/ASL folder; image timestamps shifted onto the IMU clock; frames resized | Standard input for ORB-SLAM3 and other systems |
+| 3 Convert | EuRoC/ASL folder; image timestamps shifted onto the IMU clock; frames resized; with `--on rs_correction` every image is warped to a global shutter at its centre row using the gyro | Standard input for ORB-SLAM3 and other systems |
 | 4 ORB-SLAM3 | Monocular-inertial in Docker, headless; falls back to monocular if inertial initialisation fails. `--odometry` switches loop closure off | No ROS, no local build |
 | 5 Result | Path length, start-to-end distance and its share of the path, a check that the first and last image show the same place, plot; ATE against the phone's own tracker or ground truth when the recording has one | |
 
@@ -106,6 +106,24 @@ distance is the odometry drift (visual odometry typically drifts 0.1-2 % of the 
 travelled). ORB-SLAM3 is not deterministic, so for numbers in a report use
 `uv run phone2vio repeat runs/<session> -n 5 --odometry`, which runs it five times and
 writes the median, the range and a boxplot to `runs/<session>/repeat-odometry/`.
+
+**Switching features on and off.** Every optional step has a switch, so each one can be
+measured on its own: `uv run phone2vio features` lists them with their defaults, and
+`uv run phone2vio run <session> --off distortion,readout --on rs_correction` changes only
+those (the set in use is saved as `features.json` in the run folder).
+`uv run phone2vio ablate <session> -n 6` runs the defaults and then each feature switched
+alone, six ORB-SLAM3 runs per variant, and writes a table and a boxplot to
+`runs/<session>/ablation/`. A difference only counts if it is larger than the spread
+between runs of the same variant.
+
+**Rolling-shutter correction** (`--on rs_correction`, off by default until measured). Row
+x of an image is taken at  t_centre + (x - 0.5) * readout; the gyro says how far the camera
+turned in between, and each pixel is rotated back to the centre-row time (rotation only;
+translation during the 20-30 ms readout is neglected). It needs the readout time and its
+direction: from the metadata (Android), from the self-calibration when the recording has
+fast rotations, or given with `--readout-ms 30 --readout-axis +v`. Without them the step
+is skipped with a warning. On a simulated rolling-shutter recording the corrected images
+match the global-shutter images to 0.07 px (median; 8 px before).
 
 ## Supported recordings
 
@@ -166,7 +184,10 @@ Background and sources: [docs/RESEARCH.md](docs/RESEARCH.md).
 
 ## Limitations
 
-- ORB-SLAM3 has no rolling-shutter model. Fast rotation degrades accuracy; record slowly.
+- ORB-SLAM3 has no rolling-shutter model. `rs_correction` removes the rotational part before
+  ORB-SLAM3; translation during readout remains. On ADVIO, the iPhone 15 Pro and the Android
+  sample recordings the readout was not observable (too little fast rotation), so there it
+  must be given by hand.
 - Video stabilisation (electronic: per-frame crop and warp; optical: moving lens) is not
   modelled: the camera model is assumed fixed. Whether Stray Scanner's ARKit video is stabilised
   is untested; the recording guide asks to switch stabilisation off where possible.

@@ -72,12 +72,14 @@ def check(session: Path, no_decode: bool = typer.Option(False, help="Skip image 
     raise typer.Exit(1 if worst == chk.ERROR else 0)
 
 
-def _selfcalib(rec, info, calib: Calibration, search: float, seconds: float):
+def _selfcalib(rec, info, calib: Calibration, search: float, seconds: float,
+               rotation_model: bool = True):
     """Returns (self-calibration result or None, visual motion, image-motion findings)."""
     from .selfcalib.gyro_visual import calibrate, extract_visual_motion
     prog, update = _bar("Tracking image motion")
     with prog:
-        vm = extract_visual_motion(rec, calib.camera, max_seconds=seconds, progress=update)
+        vm = extract_visual_motion(rec, calib.camera, max_seconds=seconds, progress=update,
+                                   use_rotation_model=rotation_model)
     motion = chk.check_image_motion(vm)
     try:
         res = calibrate(rec, vm, search_s=search)
@@ -127,23 +129,30 @@ def _print_selfcalib(res, calib: Calibration, vm=None) -> None:
         console.print(f"[yellow]\\[WARN][/yellow] {m}", highlight=False)
 
 
-def _apply_selfcalib(res, calib: Calibration) -> Calibration:
-    """Adopt self-calibration values only where the estimate is trustworthy."""
+def _apply_selfcalib(res, calib: Calibration, features: dict | None = None) -> Calibration:
+    """Adopt self-calibration values only where the estimate is trustworthy and the feature
+    is switched on."""
+    from .features import defaults
+    f = features or defaults()
     prov = dict(calib.provenance)
-    out = calib
+    out = replace(calib, gyro_bias=[float(x) for x in res.gyro_bias])
     from .selfcalib.gyro_visual import PEAK_RATIO_MAX
-    if (res.correlation >= 0.6 and np.isfinite(res.td_std_s) and res.td_std_s < 0.003
+    if (f["td"] and res.correlation >= 0.6 and np.isfinite(res.td_std_s) and res.td_std_s < 0.003
             and res.peak_ratio <= PEAK_RATIO_MAX):
         out = replace(out, td_s=float(res.td_s))
         prov["td_s"] = "self-calibration (gyro vs. image motion)"
-    if res.snap_angle_deg < 8.0 and res.axis_excitation[1] >= 0.08:
+    if f["cam_imu_rotation"] and res.snap_angle_deg < 8.0 and res.axis_excitation[1] >= 0.08:
         out = replace(out, R_imu_cam=np.array(res.R_imu_cam_snapped).tolist())
         prov["R_imu_cam"] = "self-calibration, snapped to axis-aligned mounting"
     d = getattr(res, "distortion", None)
-    if d is not None and d.significant:
+    if f["distortion"] and d is not None and d.significant:
         # k1 refers to normalised coordinates, so it holds at every image size.
         out = replace(out, distortion=[float(d.k1), float(d.k2), 0.0, 0.0])
         prov["distortion"] = "self-calibration (gyro-predicted feature motion), radial k1"
+    if f["readout"] and res.readout_observable and res.readout_s:
+        out = replace(out, readout_s=float(res.readout_s), readout_axis=res.readout_axis)
+        prov["readout_s"] = (f"self-calibration ({res.readout_s * 1e3:.1f} ms along "
+                             f"{res.readout_axis})")
     return replace(out, provenance=prov)
 
 
@@ -226,13 +235,26 @@ def run(session: Path = typer.Argument(None, help="Session folder. Without it, e
                                       "start-to-end distance of a closed loop measures drift."),
         imu_noise_from_static: bool = typer.Option(
             False, help="Use IMU white noise measured while the phone lay still (inflated "
-            "5x) instead of generic phone values.")):
+            "5x) instead of generic phone values. Same as --on static_noise."),
+        on: str = typer.Option(None, "--on", help="Features to switch on, comma-separated "
+                               "(see `phone2vio features`)."),
+        off: str = typer.Option(None, "--off", help="Features to switch off, "
+                                "comma-separated."),
+        readout_ms: float = typer.Option(None, help="Rolling-shutter readout time in ms, "
+                                         "overrides metadata and self-calibration."),
+        readout_axis: str = typer.Option(None, help="Direction the shutter sweeps: +v (rows "
+                                         "top to bottom), -v, +u, -u. Overrides the "
+                                         "estimate.")):
     """Full pipeline: check, self-calibrate, convert, run ORB-SLAM3, plot.
 
     Without SESSION: drop recordings (folders or zips, e.g. from AirDrop) into ./inbox and
     run this; everything new in there is processed.
     """
-    extra = {"odometry": odometry, "static_noise": imu_noise_from_static}
+    if readout_axis is not None and readout_axis not in ("+v", "-v", "+u", "-u"):
+        console.print("[bold red]--readout-axis must be +v, -v, +u or -u.[/bold red]")
+        raise typer.Exit(2)
+    extra = {"features": _features(on, off, odometry, imu_noise_from_static),
+             "readout": (readout_ms, readout_axis)}
     if session is not None:
         _run_one(session, out, mono, no_selfcalib, calibration, min_side, force, no_open, **extra)
         return
@@ -262,6 +284,29 @@ def run(session: Path = typer.Argument(None, help="Session folder. Without it, e
             console.print(f"  {mark}  {s.name}  -> runs/{s.name}/", highlight=False)
     if failed:
         raise typer.Exit(1)
+
+
+def _features(on: str | None, off: str | None, odometry: bool = False,
+              static_noise: bool = False) -> dict[str, bool]:
+    from .features import resolve
+    legacy = {}
+    if odometry:
+        legacy["loop_closure"] = False
+    if static_noise:
+        legacy["static_noise"] = True
+    try:
+        return resolve(on, off, **legacy)
+    except ValueError as e:
+        console.print(f"[bold red]{e}[/bold red]", highlight=False)
+        raise typer.Exit(2)
+
+
+@app.command()
+def features():
+    """List the features that --on / --off switch, with their defaults."""
+    from .features import FEATURES
+    for name, (default, text) in FEATURES.items():
+        console.print(f"  {name:<17} {'on ' if default else 'off'}  {text}", highlight=False)
 
 
 def _apply_static_noise(rec, calib: Calibration) -> Calibration:
@@ -317,17 +362,25 @@ def _print_result(summary: dict, metric: bool) -> None:
 
 def _run_one(session: Path, out: Path | None, mono: bool, no_selfcalib: bool,
              calibration: Path | None, min_side: int, force: bool, no_open: bool,
-             odometry: bool = False, static_noise: bool = False) -> None:
+             features: dict[str, bool] | None = None,
+             readout: tuple[float | None, str | None] = (None, None)) -> None:
     from .configs.orbslam3 import write_orbslam3_yaml
     from .evaluate import evaluate
     from .export.euroc import export_euroc
     from .runners.orbslam3 import docker_running, image_available, run_orbslam3
 
+    from .features import changed, defaults
+    f = features or defaults()
+    odometry = not f["loop_closure"]
     timing: dict[str, float] = {}
     t_start = time.time()
     rec = _load(session)
     out = out or Path("runs") / rec.root.name
     out.mkdir(parents=True, exist_ok=True)
+    (out / "features.json").write_text(json.dumps(f, indent=2))
+    if changed(f):
+        console.print("  features changed from the defaults: " + ", ".join(
+            f"{k} {'on' if v else 'off'}" for k, v in changed(f).items()), highlight=False)
 
     t0 = time.time()
     findings, info = chk.run_checks(rec)
@@ -350,15 +403,25 @@ def _run_one(session: Path, out: Path | None, mono: bool, no_selfcalib: bool,
     calib = Calibration.from_json(calibration) if calibration else default_calibration(rec, info)
     vm = None
     if not no_selfcalib and not calibration:
-        res, vm, motion = _selfcalib(rec, info, calib, 0.5, 60.0)
+        res, vm, motion = _selfcalib(rec, info, calib, 0.5, 60.0,
+                                     rotation_model=f["rotation_model"])
         print_findings(motion, "Image motion")
         findings = findings + motion
         if res is not None:
             _print_selfcalib(res, calib, vm)
-            calib = _apply_selfcalib(res, calib)
+            calib = _apply_selfcalib(res, calib, f)
     print_assumptions(findings)
-    if static_noise:
+    if f["static_noise"]:
         calib = _apply_static_noise(rec, calib)
+    if readout[0] is not None or readout[1] is not None:
+        prov = dict(calib.provenance)
+        if readout[0] is not None:
+            calib = replace(calib, readout_s=readout[0] * 1e-3)
+            prov["readout_s"] = f"given on the command line ({readout[0]:g} ms)"
+        if readout[1] is not None:
+            calib = replace(calib, readout_axis=readout[1])
+            prov["readout_axis"] = f"given on the command line ({readout[1]})"
+        calib = replace(calib, provenance=prov)
     timing["selfcalib"] = time.time() - t0
     console.rule("2/5  Calibration in use")
     for k, v in calib.provenance.items():
@@ -366,11 +429,21 @@ def _run_one(session: Path, out: Path | None, mono: bool, no_selfcalib: bool,
 
     t0 = time.time()
     console.rule("3/5  Convert to EuRoC format")
-    prog, update = _bar("Extracting frames")
+    rs = f["rs_correction"]
+    if rs and calib.readout_axis is None:
+        console.print("[yellow]\\[WARN][/yellow] rs_correction skipped: the readout direction "
+                      "is unknown (not in the metadata, not observable in the recording).",
+                      highlight=False)
+        rs = False
+    prog, update = _bar("Extracting frames" + (" and correcting rolling shutter" if rs else ""))
     with prog:
         calib_x = export_euroc(rec, info, calib, out / "euroc", min_side=min_side,
-                               progress=update)
+                               progress=update, rs_correction=rs)
     exp = json.loads((out / "euroc" / "export_info.json").read_text())
+    if exp.get("rs_corrected"):
+        console.print(f"  rolling shutter corrected: readout {exp['rs_readout_s'] * 1e3:.1f} ms "
+                      f"along {exp['rs_readout_axis']}, median largest shift "
+                      f"{exp['rs_max_shift_px_median']:.1f} px per frame", highlight=False)
     console.print(f"  {exp['frames']} frames at {exp['fps']:.1f} fps, "
                   f"{calib_x.camera.width}x{calib_x.camera.height}, {exp['imu_samples']} IMU "
                   f"samples -> {out / 'euroc'}", highlight=False)
@@ -408,7 +481,7 @@ def _run_one(session: Path, out: Path | None, mono: bool, no_selfcalib: bool,
     console.rule("5/5  Result")
     ref = out / "euroc" / "reference_tum.txt"
     traj, metric = result.trajectory, result.trajectory.name.startswith("f_inertial")
-    if not metric:
+    if not metric and f["mono_scale"]:
         from .monoscale import estimate_scale, write_scaled
         est = estimate_scale(traj, out / "euroc", calib_x.R_imu_cam)
         if est is None:
@@ -528,6 +601,98 @@ def repeat(run_dir: Path = typer.Argument(..., help="Output folder of an earlier
         console.print(f"  {label:<24} median {np.median(v):.3f}  range {v.min():.3f}-"
                       f"{v.max():.3f}", highlight=False)
     console.print(f"  -> {base / 'repeats.png'}, {base / 'repeats.json'}", highlight=False)
+
+
+ABLATION_DEFAULT = ("td", "cam_imu_rotation", "rotation_model", "distortion", "readout",
+                    "rs_correction", "static_noise")
+
+
+@app.command()
+def ablate(session: Path = typer.Argument(..., help="Session folder."),
+           only: str = typer.Option(",".join(ABLATION_DEFAULT), "--features",
+                                    help="Features to switch, one at a time."),
+           n: int = typer.Option(6, "-n", help="ORB-SLAM3 runs per variant."),
+           out: Path = typer.Option(None, help="Output folder (default: "
+                                    "runs/<session>/ablation)."),
+           odometry: bool = typer.Option(False, help="Loop closure off in every variant.")):
+    """Measure what each feature is worth: baseline, then each feature switched alone.
+
+    Every variant is converted once and ORB-SLAM3 runs N times on it; a difference only
+    counts if it is larger than the spread between runs of the same variant.
+    """
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    from .features import _names, defaults
+    try:
+        names = _names(only)
+    except ValueError as e:
+        console.print(f"[bold red]{e}[/bold red]", highlight=False)
+        raise typer.Exit(2)
+    rec = _load(session)
+    base = out or Path("runs") / rec.root.name / "ablation"
+    base_f = defaults()
+    if odometry:
+        base_f["loop_closure"] = False
+    variants = [("baseline", base_f)]
+    for name in names:
+        variants.append((f"{name}-{'off' if base_f[name] else 'on'}",
+                         dict(base_f, **{name: not base_f[name]})))
+    console.print(f"{len(variants)} variants x {n} ORB-SLAM3 runs -> {base}", highlight=False)
+
+    results = {}
+    for label, f in variants:
+        console.rule(f"[bold]Variant {label}[/bold]")
+        vdir = base / label
+        try:
+            _run_one(session, vdir, False, False, None, 480, True, True, features=f)
+        except typer.Exit as e:
+            if e.exit_code not in (0, None):
+                console.print(f"[red]Variant {label} failed before ORB-SLAM3 repeats.[/red]")
+                results[label] = None
+                continue
+        repeat(vdir, n=n, odometry=not f["loop_closure"], mono=False)
+        mode = "odometry" if not f["loop_closure"] else "slam"
+        results[label] = json.loads((vdir / f"repeat-{mode}" / "repeats.json").read_text())
+
+    rows = []
+    for label, r in results.items():
+        st = (r or {}).get("stats", {})
+        rows.append({"variant": label, "succeeded": st.get("succeeded", 0), "runs": n,
+                     **{k: st[k]["median"] for k in ("ate_rmse_sim3", "ate_rmse_se3",
+                                                     "coverage", "start_end_pct_of_path")
+                        if k in st},
+                     "ate_sim3_values": st.get("ate_rmse_sim3", {}).get("values", [])})
+    (base / "ablation.json").write_text(json.dumps(rows, indent=2))
+    console.rule("Ablation summary (medians)")
+    ref = next((r.get("ate_rmse_sim3") for r in rows if r["variant"] == "baseline"), None)
+    for r in rows:
+        a = r.get("ate_rmse_sim3")
+        vals = r["ate_sim3_values"]
+        spread = f"{min(vals) * 100:.1f}-{max(vals) * 100:.1f}" if vals else "-"
+        diff = (f"{(a - ref) * 100:+.1f} cm vs baseline" if a is not None and ref is not None
+                and r["variant"] != "baseline" else "")
+        console.print(f"  {r['variant']:<22} {r['succeeded']}/{n} ok   ATE Sim3 "
+                      + (f"{a * 100:5.1f} cm (range {spread})" if a is not None else "   -  ")
+                      + (f"   tracked {r['coverage'] * 100:.0f} %" if "coverage" in r else "")
+                      + f"   {diff}", highlight=False)
+    data = [(r["variant"], r["ate_sim3_values"]) for r in rows if r["ate_sim3_values"]]
+    if data:
+        fig, ax = plt.subplots(figsize=(1.1 * len(data) + 2, 3.8))
+        ax.boxplot([np.array(v) * 100 for _, v in data], widths=0.5)
+        for k, (_, v) in enumerate(data, 1):
+            ax.plot(np.full(len(v), k), np.array(v) * 100, "k.", alpha=0.6)
+        ax.set_xticks(range(1, len(data) + 1), [lbl for lbl, _ in data], rotation=30,
+                      ha="right", fontsize=8)
+        ax.set_ylabel("ATE Sim3 [cm]")
+        ax.set_title(f"{rec.root.name}: one feature switched per variant, {n} runs each",
+                     fontsize=9)
+        ax.grid(alpha=0.3)
+        fig.tight_layout()
+        fig.savefig(base / "ablation.png", dpi=130)
+        plt.close(fig)
+    console.print(f"  -> {base / 'ablation.png'}, {base / 'ablation.json'}", highlight=False)
 
 
 @app.command()

@@ -99,7 +99,7 @@ class SelfCalibResult:
 def extract_visual_motion(
     rec: Recording, cam: Pinhole, max_seconds: float = 60.0, skip_seconds: float = 0.0,
     work_height: int = 480, max_obs_per_pair: int = 40, pair_dt: float = 0.066,
-    progress=None,
+    progress=None, use_rotation_model: bool = True,
 ) -> VisualMotion:
     """Track features through the video and estimate frame-to-frame rotation."""
     s = min(1.0, work_height / min(cam.width, cam.height))
@@ -166,7 +166,9 @@ def extract_visual_motion(
                     # rolling shutter 0.047 / 0.016, ADVIO-15 0.060 / 0.055, iPhone 15 Pro
                     # scans 0.125 / 0.110 and 0.133 / 0.132. Selecting by the residual parallax
                     # instead is worse: rolling-shutter skew looks like parallax.
-                    if R_ess is None or n_rot >= ROTATION_MODEL_INLIER_RATIO * n_ess:
+                    if not use_rotation_model and R_ess is not None:
+                        R, n, inl, use_rot = R_ess, n_ess, mask.ravel() > 0, False
+                    elif R_ess is None or n_rot >= ROTATION_MODEL_INLIER_RATIO * n_ess:
                         R, n, inl, use_rot = R_rot, n_rot, m_rot, True
                     else:
                         R, n, inl, use_rot = R_ess, n_ess, mask.ravel() > 0, False

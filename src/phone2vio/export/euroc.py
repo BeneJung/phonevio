@@ -1,7 +1,8 @@
 """Write a recording as a EuRoC/ASL dataset folder (mav0/cam0, mav0/imu0).
 
 Because the common open VIO systems model neither a camera-IMU time offset nor rolling
-shutter, the time offset is applied here: image timestamps are shifted onto the IMU clock.
+shutter, both are handled here: image timestamps are shifted onto the IMU clock, and with
+rs_correction every image is warped to a global shutter at its centre row (rolling_shutter.py).
 """
 
 from __future__ import annotations
@@ -19,7 +20,8 @@ from ..video import VideoInfo, iter_frames
 
 
 def export_euroc(rec: Recording, info: VideoInfo, calib: Calibration, out: Path,
-                 min_side: int = 480, max_fps: float = 30.0, progress=None) -> Calibration:
+                 min_side: int = 480, max_fps: float = 30.0, progress=None,
+                 rs_correction: bool = False) -> Calibration:
     """Returns the calibration that matches the exported (resized) images."""
     out = Path(out)
     cam_dir, imu_dir = out / "mav0" / "cam0" / "data", out / "mav0" / "imu0"
@@ -44,6 +46,16 @@ def export_euroc(rec: Recording, info: VideoInfo, calib: Calibration, out: Path,
 
     scale = min(1.0, min_side / min(info.width, info.height))
     cam = calib.camera.scaled(scale)
+    corrector, shifts = None, []
+    if rs_correction:
+        if calib.readout_axis is None:
+            raise ValueError("Rolling-shutter correction needs the readout direction, which "
+                             "neither the metadata nor the self-calibration provided.")
+        from ..rolling_shutter import RollingShutterCorrector
+        k = calib.distortion
+        corrector = RollingShutterCorrector(
+            cam, calib.readout_s, calib.readout_axis, (t_imu - t_imu[0]) * 1e-9, gyro,
+            np.array(calib.R_imu_cam), np.array(calib.gyro_bias), k1=k[0], k2=k[1])
     stamps: list[int] = []
     for idx, img in iter_frames(rec.video, stride=stride, stop=n):
         if progress is not None:
@@ -53,6 +65,13 @@ def export_euroc(rec: Recording, info: VideoInfo, calib: Calibration, out: Path,
         if scale < 1.0:
             img = cv2.resize(img, (cam.width, cam.height), interpolation=cv2.INTER_AREA)
         ts = int(t_cam[idx])
+        if corrector is not None:
+            t_c = (ts - t_imu[0]) * 1e-9
+            if not corrector.covered(t_c):
+                continue
+            if len(stamps) % 30 == 0:
+                shifts.append(corrector.max_shift_px(t_c))
+            img = corrector.correct(img, t_c)
         cv2.imwrite(str(cam_dir / f"{ts}.png"), img, [cv2.IMWRITE_PNG_COMPRESSION, 1])
         stamps.append(ts)
     if len(stamps) < 30:
@@ -81,5 +100,9 @@ def export_euroc(rec: Recording, info: VideoInfo, calib: Calibration, out: Path,
         "source": rec.source, "session": str(rec.root), "frames": len(stamps),
         "frame_stride": stride, "fps": fps / stride, "image_scale": scale,
         "td_applied_s": calib.td_s, "imu_samples": len(t_imu),
+        "rs_corrected": corrector is not None,
+        "rs_readout_s": calib.readout_s if corrector is not None else None,
+        "rs_readout_axis": calib.readout_axis if corrector is not None else None,
+        "rs_max_shift_px_median": float(np.median(shifts)) if shifts else None,
     }, indent=2))
     return exported
