@@ -1,10 +1,18 @@
-"""Trajectory statistics, alignment against a reference, and a plot."""
+"""Trajectory statistics, alignment against a reference, and a plot.
+
+Without ground truth, a recording that ends where it started gives a free error measure: the
+start-to-end distance. It measures odometry drift only if loop closure was off (otherwise SLAM
+pulls the end onto the start), and only if the user really returned, which `loop_check`
+verifies by matching the first and last image. Visual odometry drifts by roughly 0.1-2 % of the
+distance travelled (VAMR L01), so the drift is also reported relative to the path length.
+"""
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
 
+import cv2
 import matplotlib
 
 matplotlib.use("Agg")
@@ -32,8 +40,76 @@ def umeyama(src: np.ndarray, dst: np.ndarray, with_scale: bool):
     return s, R, mu_d - s * R @ mu_s
 
 
+VO_DRIFT_BAND_PCT = (0.1, 2.0)  # typical VO drift, % of distance travelled (VAMR L01)
+# First and last view count as the same place below this parallax: the end is then closer to the
+# start than about a quarter of the distance to the scene (tan 15 deg = 0.27). Measured: ADVIO-15
+# (ends 2.5 m away) 39-64 deg; iPhone 15 Pro object scans ending 0.12-0.18 m away 6-12 deg.
+LOOP_MAX_PARALLAX_DEG = 15.0
+
+
+def _nearest_image(cam_dir: Path, t_s: float) -> Path | None:
+    files = sorted(cam_dir.glob("*.png"))
+    if not files:
+        return None
+    stamps = np.array([int(f.stem) for f in files]) * 1e-9
+    return files[int(np.argmin(np.abs(stamps - t_s)))]
+
+
+def loop_check(euroc: Path, t_start_s: float, t_end_s: float) -> dict | None:
+    """Did the recording end where it started? Match the first and last tracked image.
+
+    SIFT with Lowe's ratio test (0.8), then an essential matrix with RANSAC (VAMR L06, L09).
+    Many geometrically consistent matches mean the two views see the same scene, but the same
+    scene can also be seen from metres away. Being at the same *place* means almost no
+    parallax: after removing the relative rotation, the matched bearings must nearly coincide.
+    The median remaining angle is that parallax.
+    """
+    cam_dir = Path(euroc) / "mav0" / "cam0" / "data"
+    calib_file = Path(euroc) / "calibration.json"
+    a, b = _nearest_image(cam_dir, t_start_s), _nearest_image(cam_dir, t_end_s)
+    if a is None or b is None or a == b or not calib_file.is_file():
+        return None
+    cam = json.loads(calib_file.read_text())["camera"]
+    K = np.array([[cam["fx"], 0, cam["cx"]], [0, cam["fy"], cam["cy"]], [0, 0, 1.0]])
+    img_a, img_b = (cv2.imread(str(x), cv2.IMREAD_GRAYSCALE) for x in (a, b))
+    sift = cv2.SIFT_create(2000)
+    ka, da = sift.detectAndCompute(img_a, None)
+    kb, db = sift.detectAndCompute(img_b, None)
+    res = {"start_image": a.name, "end_image": b.name, "matches": 0, "inliers": 0,
+           "rotation_deg": None, "parallax_deg": None}
+    if da is None or db is None or len(ka) < 8 or len(kb) < 8:
+        res["overlap"] = res["returned"] = False
+        return res
+    pairs = cv2.BFMatcher(cv2.NORM_L2).knnMatch(da, db, k=2)
+    good = [m for m, n in (p for p in pairs if len(p) == 2) if m.distance < 0.8 * n.distance]
+    res["matches"] = len(good)
+    if len(good) >= 8:
+        pa = np.float32([ka[m.queryIdx].pt for m in good])
+        pb = np.float32([kb[m.trainIdx].pt for m in good])
+        E, mask = cv2.findEssentialMat(pa, pb, K, method=cv2.RANSAC, prob=0.999, threshold=1.0)
+        if E is not None and E.shape == (3, 3):
+            _, R, _, _ = cv2.recoverPose(E, pa, pb, K, mask=mask)
+            inl = mask.ravel() > 0
+            res["inliers"] = int(inl.sum())
+            res["rotation_deg"] = float(np.degrees(np.arccos(np.clip((np.trace(R) - 1) / 2,
+                                                                     -1, 1))))
+            if inl.any():
+                Kinv = np.linalg.inv(K)
+                fa = np.c_[pa[inl], np.ones(inl.sum())] @ Kinv.T
+                fb = np.c_[pb[inl], np.ones(inl.sum())] @ Kinv.T
+                fa /= np.linalg.norm(fa, axis=1, keepdims=True)
+                fb /= np.linalg.norm(fb, axis=1, keepdims=True)
+                cosang = np.clip(np.sum(fb * (fa @ R.T), axis=1), -1, 1)
+                res["parallax_deg"] = float(np.degrees(np.median(np.arccos(cosang))))
+    res["overlap"] = res["inliers"] >= 40
+    res["returned"] = bool(res["overlap"] and res["parallax_deg"] is not None
+                           and res["parallax_deg"] < LOOP_MAX_PARALLAX_DEG)
+    return res
+
+
 def evaluate(traj_path: Path, out_dir: Path, reference: Path | None = None,
-             title: str = "", time_unit: str = "ns") -> dict:
+             title: str = "", time_unit: str = "ns", euroc: Path | None = None,
+             loop_closing: bool | None = None) -> dict:
     out_dir = Path(out_dir)
     t, p = load_trajectory(traj_path, time_unit)
     seg = np.linalg.norm(np.diff(p, axis=0), axis=1)
@@ -42,6 +118,15 @@ def evaluate(traj_path: Path, out_dir: Path, reference: Path | None = None,
         "path_length": float(seg.sum()), "start_end_distance": float(np.linalg.norm(p[-1] - p[0])),
         "largest_jump": float(seg.max()) if len(seg) else 0.0,
     }
+    if summary["path_length"] > 0:
+        summary["start_end_pct_of_path"] = 100 * summary["start_end_distance"] / summary[
+            "path_length"]
+    if loop_closing is not None:
+        summary["loop_closing"] = loop_closing
+    if euroc is not None:
+        lc = loop_check(euroc, t[0], t[-1])
+        if lc is not None:
+            summary["loop_check"] = lc
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.6))
     ref_aligned = None
     if reference is not None and Path(reference).is_file():
@@ -75,6 +160,10 @@ def evaluate(traj_path: Path, out_dir: Path, reference: Path | None = None,
     axes[1].plot(t - t[0], p[:, c], color="tab:blue", lw=1.2)
     axes[1].set_xlabel("time [s]"); axes[1].set_ylabel(f"{lab[c]} [m]"); axes[1].grid(alpha=0.3)
     sub = f"path {summary['path_length']:.1f} m, start-end {summary['start_end_distance']:.2f} m"
+    if "start_end_pct_of_path" in summary:
+        sub += f" ({summary['start_end_pct_of_path']:.1f} % of path"
+        sub += ", loop closure off)" if loop_closing is False else (
+            ", loop closure on)" if loop_closing else ")")
     if "ate_rmse_se3" in summary:
         sub += (f", ATE {summary['ate_rmse_se3']:.3f} m (SE3) / {summary['ate_rmse_sim3']:.3f} m "
                 f"(Sim3), scale {summary['scale_est_to_ref']:.3f}")

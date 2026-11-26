@@ -2,8 +2,14 @@
 
 Uses only what every recording already contains: the gyroscope and the image motion.
 
-1. Visual rotation: KLT tracks between consecutive frames -> essential matrix -> rotation,
-   giving the camera's angular velocity in the camera frame.
+1. Visual rotation: KLT tracks between frames about 66 ms apart. Over so short a time the
+   camera mostly rotates, and the essential matrix is degenerate for pure rotation (VAMR
+   L08: use a 2-point rotation-only model then). So both models are fitted with RANSAC: a
+   rotation-only model on bearing vectors (2-point, about 16 iterations instead of 145 for
+   the 5-point essential matrix, VAMR L09) and the essential matrix. The rotation model is
+   kept unless the essential matrix explains clearly more tracks (real parallax), similar in
+   spirit to ORB-SLAM's homography/fundamental model selection. Gives the camera's angular
+   velocity in the camera frame.
 2. Time offset td: the *magnitude* of angular velocity does not depend on the unknown
    camera-IMU rotation, so cross-correlating |w_cam| with |w_gyro| gives a coarse offset.
 3. Rotation R_imu_cam and gyro bias: orthogonal Procrustes (Kabsch) between the two angular
@@ -28,6 +34,12 @@ from ..camera import Pinhole, nearest_axis_aligned
 from ..recording import Recording
 from ..video import iter_frames
 
+# The rotation-only model is used if it has at least this share of the essential matrix's
+# RANSAC inliers.
+ROTATION_MODEL_INLIER_RATIO = 0.85
+# Above this ratio of second-best to best correlation peak the time offset is ambiguous.
+PEAK_RATIO_MAX = 0.9
+
 
 @dataclass
 class VisualMotion:
@@ -45,6 +57,20 @@ class VisualMotion:
     obs_col1: np.ndarray = field(default_factory=lambda: np.zeros(0))  # u / width
     obs_col2: np.ndarray = field(default_factory=lambda: np.zeros(0))
     n_pairs_tried: int = 0
+    n_rotation_model: int = 0  # pairs where the rotation-only model was selected
+    # Statistics for every pair that was tried (also failed ones), for the image-motion checks:
+    st_t: np.ndarray = field(default_factory=lambda: np.zeros(0))  # pair start [s]
+    st_detected: np.ndarray = field(default_factory=lambda: np.zeros(0))
+    st_tracked: np.ndarray = field(default_factory=lambda: np.zeros(0))  # survived KLT both ways
+    st_inliers: np.ndarray = field(default_factory=lambda: np.zeros(0))  # of the selected model
+    # Median image motion left after removing the best rotation, over all tracked points [px at
+    # the working resolution]: the translational flow (parallax) that monocular init needs.
+    st_parallax_px: np.ndarray = field(default_factory=lambda: np.zeros(0))
+    focal_px: float = 0.0  # focal length at the working resolution
+    pair_rot: np.ndarray = field(default_factory=lambda: np.zeros(0, bool))  # (P,) model used
+    pair_parallax_px: np.ndarray = field(default_factory=lambda: np.zeros(0))  # (P,)
+    work_K: np.ndarray = field(default_factory=lambda: np.eye(3))  # intrinsics, working size
+    work_size: tuple[int, int] = (0, 0)  # (width, height) of the working images
 
 
 @dataclass
@@ -66,6 +92,8 @@ class SelfCalibResult:
     readout_axis: str | None = None  # image direction the shutter sweeps: +v, -v, +u, -u
     readout_observable: bool = False
     messages: list[str] = field(default_factory=list)
+    distortion: object | None = None  # DistortionEstimate, filled in by the caller
+    peak_ratio: float = 0.0  # second-best correlation peak / best; near 1 means ambiguous
 
 
 def extract_visual_motion(
@@ -89,9 +117,16 @@ def extract_visual_motion(
               criteria=(cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 30, 0.01))
     rng = np.random.default_rng(0)
     prev_img, prev_idx = None, None
-    ta, tb, om, ninl = [], [], [], []
+    ta, tb, om, ninl, prot, ppar = [], [], [], [], [], []
     o_pair, o_f1, o_f2, o_r1, o_r2, o_c1, o_c2 = [], [], [], [], [], [], []
-    tried = 0
+    st_t, st_det, st_trk, st_inl, st_par = [], [], [], [], []
+    tried, n_rot_model = 0, 0
+    f_px = float(np.sqrt(c.fx * c.fy))
+
+    def bearing(p: np.ndarray) -> np.ndarray:
+        h = np.c_[p, np.ones(len(p))] @ Kinv.T
+        return h / np.linalg.norm(h, axis=1, keepdims=True)
+
     for idx, img in iter_frames(rec.video, stride=stride, start=start, stop=stop):
         if s < 1.0:
             img = cv2.resize(img, (c.width, c.height), interpolation=cv2.INTER_AREA)
@@ -101,38 +136,60 @@ def extract_visual_motion(
             tried += 1
             dt = t[idx] - t[prev_idx]
             p1 = cv2.goodFeaturesToTrack(prev_img, 400, 0.01, 12)
+            n_det, n_trk, n_sel, par = (0 if p1 is None else len(p1)), 0, 0, np.nan
             if p1 is not None and len(p1) >= 30 and 0 < dt < 0.25:
                 p2, st, _ = cv2.calcOpticalFlowPyrLK(prev_img, img, p1, None, **lk)
                 back, st2, _ = cv2.calcOpticalFlowPyrLK(img, prev_img, p2, None, **lk)
                 good = (st.ravel() == 1) & (st2.ravel() == 1) & (
                     np.linalg.norm((back - p1).reshape(-1, 2), axis=1) < 1.0)
                 a, b = p1.reshape(-1, 2)[good], p2.reshape(-1, 2)[good]
+                n_trk = len(a)
                 if len(a) >= 30:
+                    h1, h2 = bearing(a), bearing(b)
+                    # Rotation-only model, threshold 1.5 px as an angle.
+                    R_rot, m_rot = _rotation_ransac(h1, h2, 1.5 / f_px, rng)
+                    n_rot = int(m_rot.sum())
+                    par = float(np.median(np.linalg.norm(h2 - h1 @ R_rot.T, axis=1)) * f_px)
                     E, mask = cv2.findEssentialMat(a, b, K, method=cv2.RANSAC, prob=0.999,
                                                    threshold=1.0)
+                    R_ess, n_ess = None, 0
                     if E is not None and E.shape == (3, 3):
                         # recoverPose needs parallax for its depth test and rejects rotation-
                         # only motion. Frame-to-frame rotation is small, so of the two rotations
                         # an essential matrix allows, take the one nearer the identity.
                         R1, R2, _ = cv2.decomposeEssentialMat(E)
-                        R = R1 if np.trace(R1) > np.trace(R2) else R2
-                        n = int(mask.sum())
-                        if n >= 20 and np.trace(R) > 2.0:
-                            # R maps camera-1 coordinates to camera-2; body rate is the inverse.
-                            w = -Rotation.from_matrix(R).as_rotvec() / dt
-                            ta.append(t[prev_idx]); tb.append(t[idx]); om.append(w); ninl.append(n)
-                            sel = np.flatnonzero(mask.ravel() > 0)
-                            if len(sel) > max_obs_per_pair:
-                                sel = rng.choice(sel, max_obs_per_pair, replace=False)
-                            ha = np.c_[a[sel], np.ones(len(sel))] @ Kinv.T
-                            hb = np.c_[b[sel], np.ones(len(sel))] @ Kinv.T
-                            o_f1.append(ha / np.linalg.norm(ha, axis=1, keepdims=True))
-                            o_f2.append(hb / np.linalg.norm(hb, axis=1, keepdims=True))
-                            o_r1.append((a[sel, 1] + 0.5) / c.height)
-                            o_r2.append((b[sel, 1] + 0.5) / c.height)
-                            o_c1.append((a[sel, 0] + 0.5) / c.width)
-                            o_c2.append((b[sel, 0] + 0.5) / c.width)
-                            o_pair.append(np.full(len(sel), len(ta) - 1))
+                        R_ess = R1 if np.trace(R1) > np.trace(R2) else R2
+                        n_ess = int(mask.sum())
+                    # Model selection: E has more freedom (it also absorbs translation), so the
+                    # rotation model is kept unless E explains clearly more tracks. Median error
+                    # against the calibrated gyro [rad/s], E only / this rule: simulation with
+                    # rolling shutter 0.047 / 0.016, ADVIO-15 0.060 / 0.055, iPhone 15 Pro
+                    # scans 0.125 / 0.110 and 0.133 / 0.132. Selecting by the residual parallax
+                    # instead is worse: rolling-shutter skew looks like parallax.
+                    if R_ess is None or n_rot >= ROTATION_MODEL_INLIER_RATIO * n_ess:
+                        R, n, inl, use_rot = R_rot, n_rot, m_rot, True
+                    else:
+                        R, n, inl, use_rot = R_ess, n_ess, mask.ravel() > 0, False
+                    n_sel = n
+                    if n >= 20 and np.trace(R) > 2.0:
+                        n_rot_model += int(use_rot)
+                        # R maps camera-1 coordinates to camera-2; body rate is the inverse.
+                        w = -Rotation.from_matrix(R).as_rotvec() / dt
+                        ta.append(t[prev_idx]); tb.append(t[idx]); om.append(w); ninl.append(n)
+                        prot.append(use_rot)
+                        ppar.append(par)
+                        sel = np.flatnonzero(inl)
+                        if len(sel) > max_obs_per_pair:
+                            sel = rng.choice(sel, max_obs_per_pair, replace=False)
+                        o_f1.append(h1[sel])
+                        o_f2.append(h2[sel])
+                        o_r1.append((a[sel, 1] + 0.5) / c.height)
+                        o_r2.append((b[sel, 1] + 0.5) / c.height)
+                        o_c1.append((a[sel, 0] + 0.5) / c.width)
+                        o_c2.append((b[sel, 0] + 0.5) / c.width)
+                        o_pair.append(np.full(len(sel), len(ta) - 1))
+            st_t.append(t[prev_idx]); st_det.append(n_det); st_trk.append(n_trk)
+            st_inl.append(n_sel); st_par.append(par)
         prev_img, prev_idx = img, idx
 
     cat = lambda xs, shape: np.concatenate(xs) if xs else np.zeros(shape)
@@ -141,8 +198,45 @@ def extract_visual_motion(
         omega_cam=np.array(om).reshape(-1, 3), n_inliers=np.array(ninl),
         obs_pair=cat(o_pair, 0).astype(int), obs_f1=cat(o_f1, (0, 3)), obs_f2=cat(o_f2, (0, 3)),
         obs_row1=cat(o_r1, 0), obs_row2=cat(o_r2, 0), obs_col1=cat(o_c1, 0),
-        obs_col2=cat(o_c2, 0), n_pairs_tried=tried,
+        obs_col2=cat(o_c2, 0), n_pairs_tried=tried, n_rotation_model=n_rot_model,
+        st_t=np.array(st_t), st_detected=np.array(st_det), st_tracked=np.array(st_trk),
+        st_inliers=np.array(st_inl), st_parallax_px=np.array(st_par), focal_px=f_px,
+        pair_rot=np.array(prot, bool), pair_parallax_px=np.array(ppar), work_K=K, work_size=(c.width, c.height),
     )
+
+
+def _rotation_from_bearings(f1: np.ndarray, f2: np.ndarray) -> np.ndarray:
+    """R minimising sum |f2 - R f1|^2 (no translation): orthogonal Procrustes."""
+    U, _, Vt = np.linalg.svd(f1.T @ f2)
+    D = np.diag([1.0, 1.0, np.sign(np.linalg.det(Vt.T @ U.T))])
+    return Vt.T @ D @ U.T
+
+
+def _rotation_ransac(f1: np.ndarray, f2: np.ndarray, thr_rad: float, rng: np.random.Generator,
+                     p: float = 0.999, max_iter: int = 200) -> tuple[np.ndarray, np.ndarray]:
+    """Rotation-only RANSAC on unit bearings: 2-point minimal sample, adaptive iteration count
+    k = log(1-p) / log(1-w^2) (VAMR L09), refit on all inliers. Returns (R, inlier mask)."""
+    n = len(f1)
+    best = np.zeros(n, bool)
+    k, it = max_iter, 0
+    while it < min(k, max_iter):
+        it += 1
+        i, j = rng.choice(n, 2, replace=False)
+        R = _rotation_from_bearings(f1[[i, j]], f2[[i, j]])
+        inl = np.linalg.norm(f2 - f1 @ R.T, axis=1) < thr_rad
+        if inl.sum() > best.sum():
+            best = inl
+            w = inl.mean()
+            k = int(np.ceil(np.log(1 - p) / np.log(max(1 - w * w, 1e-12)))) if w < 1 else 1
+    if best.sum() < 2:
+        return np.eye(3), best
+    R = _rotation_from_bearings(f1[best], f2[best])
+    for _ in range(2):  # re-select inliers with the refined model
+        best = np.linalg.norm(f2 - f1 @ R.T, axis=1) < thr_rad
+        if best.sum() < 2:
+            break
+        R = _rotation_from_bearings(f1[best], f2[best])
+    return R, best
 
 
 class GyroIntegral:
@@ -192,6 +286,12 @@ def _fit_td_rotation(vm_t_a, vm_t_b, w_cam, gi: GyroIntegral, search_s: float):
         corr[i] = (mc @ mg) / (np.linalg.norm(mc) * np.linalg.norm(mg) + 1e-12)
     td = float(grid[int(np.argmax(corr))])
     best_corr = float(corr.max())
+    # A good selection function has a single and sharp extremum (VAMR L05/L06): the highest
+    # other local maximum, at least 100 ms away, relative to the best one. Periodic motion
+    # (walking cadence, a regular swing) gives look-alike peaks.
+    is_max = np.r_[False, (corr[1:-1] >= corr[:-2]) & (corr[1:-1] >= corr[2:]), False]
+    others = corr[is_max & (np.abs(grid - td) > 0.1)]
+    peak_ratio = float(max(others.max(), 0.0) / best_corr) if others.size and best_corr > 0 else 0.0
 
     # --- alternate rotation/bias (Kabsch) and td (1-D minimisation on the 3-D residual) ---
     weights = np.ones(len(w_cam))
@@ -216,7 +316,7 @@ def _fit_td_rotation(vm_t_a, vm_t_b, w_cam, gi: GyroIntegral, search_s: float):
     curv = (cost(td + h) - 2 * cost(td) + cost(td - h)) / h**2
     dof = max(3 * weights.sum() - 7, 1.0)
     td_std = float(np.sqrt(2 * cost(td) / dof / curv)) if curv > 0 else float("inf")
-    return td, td_std, R, b, rms, best_corr, weights
+    return td, td_std, R, b, rms, best_corr, weights, peak_ratio
 
 
 def _fit_readout(vm: VisualMotion, gi: GyroIntegral, R_imu_cam, bias, td_center: float,
@@ -273,8 +373,8 @@ def calibrate(rec: Recording, vm: VisualMotion, search_s: float = 0.5,
     t_imu = (rec.imu_t_ns - vm.t0_ns) * 1e-9
     gi = GyroIntegral(t_imu, rec.gyro)
 
-    td, td_std, R, b, rms, corr, weights = _fit_td_rotation(vm.t_a, vm.t_b, vm.omega_cam, gi,
-                                                            search_s)
+    td, td_std, R, b, rms, corr, weights, peak_ratio = _fit_td_rotation(
+        vm.t_a, vm.t_b, vm.omega_cam, gi, search_s)
     half = P // 2
     halves = []
     for sl in (slice(0, half), slice(half, P)):
@@ -290,6 +390,10 @@ def calibrate(rec: Recording, vm: VisualMotion, search_s: float = 0.5,
     if corr < 0.6:
         msgs.append(f"Weak gyro/vision agreement (correlation {corr:.2f}). The time offset may "
                     "be outside the search range, or the streams are from different sessions.")
+    if peak_ratio > PEAK_RATIO_MAX:
+        msgs.append(f"Time offset ambiguous: another correlation peak reaches "
+                    f"{peak_ratio * 100:.0f} % of the best one (regular, periodic motion). Add "
+                    "some irregular rotation, e.g. the figure-eight at the start.")
     if abs(td) > search_s - 0.01:
         msgs.append("Time offset is at the edge of the search range; rerun with a larger "
                     "--search.")
@@ -307,7 +411,7 @@ def calibrate(rec: Recording, vm: VisualMotion, search_s: float = 0.5,
     out = SelfCalibResult(
         td_s=td, td_std_s=td_std, td_halves_s=(halves[0], halves[1]), R_imu_cam=R,
         R_imu_cam_snapped=snapped, snap_angle_deg=ang, gyro_bias=b, residual_rms=rms,
-        correlation=corr, n_pairs=P, axis_excitation=ev, messages=msgs,
+        correlation=corr, peak_ratio=peak_ratio, n_pairs=P, axis_excitation=ev, messages=msgs,
     )
     if estimate_readout:
         R_use = snapped if ang < 8.0 else R
