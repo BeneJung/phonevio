@@ -10,3 +10,7 @@ dist/
 *.bag
 .DS_Store
 /inbox/
+
+# Personal Claude Code files
+CLAUDE.local.md
+.claude/settings.local.json
