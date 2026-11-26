@@ -43,7 +43,7 @@ What the project description asks for, and where it lives in the repo:
 
 The tasks are GitHub issues, grouped into weekly milestones with due dates:
 W1 own recordings and setup (6 Dec), W2 feature freeze and experiments (13 Dec),
-W3 report draft and README (20 Dec), W4 submission (3 Jan; deadline 4 Jan 2027, 23:59).
+W3 report draft and README (20 Dec), W4 submission (Wed 23 Dec; the official deadline, 4 Jan 2027, 23:59, stays as buffer).
 Labels name the work package (A recordings, B packaging, C evaluation, D pipeline). Issues are
 unassigned; we distribute them in the team meeting.
 
