@@ -39,6 +39,21 @@ What the project description asks for, and where it lives in the repo:
 | Build on MARS Logger and Kalibr | Importer for all four MARS formats; automated Kalibr wrapper (WP-C) |
 | Foundation for future students | Tested Python package, simulator with ground truth, research notes |
 
+## Tasks and dates
+
+The tasks are GitHub issues, grouped into weekly milestones with due dates:
+W1 own recordings and setup (6 Dec), W2 feature freeze and experiments (13 Dec),
+W3 report draft and README (20 Dec), W4 submission (3 Jan; deadline 4 Jan 2027, 23:59).
+Labels name the work package (A recordings, B packaging, C evaluation, D pipeline). Issues are
+unassigned; we distribute them in the team meeting.
+
+## Update 26 Nov
+
+Branch `lecture-ideas-2026-11-26`: checks, calibration and evaluation ideas from the lecture
+slides (rotation-only model, image-motion and gyro-based checks, distortion and monocular scale
+estimates, `--odometry`, `repeat`, start/end check, offline viewer, pinned ORB-SLAM3). ADVIO-15
+performs as before. Still no own recording; that is issue #4.
+
 ## Where we are (14 Nov)
 
 Working and tested: importers (MARS Android/iOS in all generations, Stray Scanner, ADVIO),
