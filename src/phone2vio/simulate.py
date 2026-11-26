@@ -31,6 +31,7 @@ class SimConfig:
     gyro_noise: float = 0.002
     gyro_bias: tuple[float, float, float] = (0.01, -0.02, 0.005)
     amplitude_rad: float = 0.12
+    k1: float = 0.0  # radial distortion of the rendered images (radial-tangential model)
     seed: int = 1
 
 
@@ -80,7 +81,11 @@ def simulate(out_dir: Path, cfg: SimConfig | None = None) -> dict:
     stamp_ns = np.round((t_boot + t_first_row - cfg.td_s) * 1e9).astype(np.int64)
 
     u, v = np.meshgrid(np.arange(W, dtype=np.float64), np.arange(H, dtype=np.float64))
-    rays = np.stack([(u - cx) / cfg.fx, (v - cy) / cfg.fx, np.ones_like(u)], axis=-1)
+    xd = np.stack([(u - cx) / cfg.fx, (v - cy) / cfg.fx], axis=-1).reshape(-1, 2)
+    if cfg.k1:  # each distorted pixel looks along the ray of its undistorted position
+        from .selfcalib.distortion import undistort_normalized
+        xd = undistort_normalized(xd, cfg.k1, 0.0)
+    rays = np.concatenate([xd, np.ones((len(xd), 1))], axis=1).reshape(H, W, 3)
     writer = cv2.VideoWriter(str(out_dir / "movie.mp4"), cv2.VideoWriter_fourcc(*"mp4v"),
                              cfg.fps, (W, H), isColor=False)
     if not writer.isOpened():

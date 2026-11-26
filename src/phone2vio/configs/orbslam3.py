@@ -9,7 +9,10 @@ import numpy as np
 from ..calib import Calibration
 
 
-def write_orbslam3_yaml(calib: Calibration, fps: float, path: Path) -> None:
+def write_orbslam3_yaml(calib: Calibration, fps: float, path: Path,
+                        loop_closing: bool = True) -> None:
+    """loop_closing=False turns ORB-SLAM3 into pure (visual-inertial) odometry: no place
+    recognition corrections, so the start-to-end distance of a closed loop measures drift."""
     c, d, n = calib.camera, calib.distortion, calib.imu_noise
     T = np.eye(4)
     T[:3, :3] = np.array(calib.R_imu_cam)
@@ -33,6 +36,9 @@ Camera.width: {c.width}
 Camera.height: {c.height}
 Camera.fps: {int(round(fps))}
 Camera.RGB: 1
+
+# 0 = odometry only (read by System.cc of ORB-SLAM3 v1.0)
+loopClosing: {1 if loop_closing else 0}
 
 # Camera to body (IMU) frame
 IMU.T_b_c1: !!opencv-matrix

@@ -15,7 +15,7 @@ from rich.progress import Progress
 from . import checks as chk
 from .calib import Calibration, default_calibration
 from .importers import UnknownFormatError, load_recording
-from .report import console, print_findings
+from .report import console, print_assumptions, print_findings
 
 app = typer.Typer(add_completion=False, no_args_is_help=True,
                   help="From a smartphone recording to a VIO/SLAM demo.")
@@ -68,18 +68,29 @@ def check(session: Path, no_decode: bool = typer.Option(False, help="Skip image 
     rec = _load(session)
     findings, _ = chk.run_checks(rec, decode=not no_decode)
     worst = print_findings(findings, f"Recording {rec.root.name}")
+    print_assumptions(findings)
     raise typer.Exit(1 if worst == chk.ERROR else 0)
 
 
 def _selfcalib(rec, info, calib: Calibration, search: float, seconds: float):
+    """Returns (self-calibration result or None, visual motion, image-motion findings)."""
     from .selfcalib.gyro_visual import calibrate, extract_visual_motion
     prog, update = _bar("Tracking image motion")
     with prog:
         vm = extract_visual_motion(rec, calib.camera, max_seconds=seconds, progress=update)
-    return calibrate(rec, vm, search_s=search)
+    motion = chk.check_image_motion(vm)
+    try:
+        res = calibrate(rec, vm, search_s=search)
+    except ValueError as e:
+        console.print(f"[yellow]\\[WARN][/yellow] Self-calibration skipped: {e}", highlight=False)
+        res = None
+    if res is not None:
+        from .selfcalib.distortion import estimate_for
+        res.distortion = estimate_for(rec, vm, res)
+    return res, vm, motion
 
 
-def _print_selfcalib(res, calib: Calibration) -> None:
+def _print_selfcalib(res, calib: Calibration, vm=None) -> None:
     console.rule("Self-calibration (gyro vs. image motion)")
     p = lambda s: console.print(s, highlight=False)
     p(f"time offset       {res.td_s * 1e3:+7.2f} ms  (+-{res.td_std_s * 1e3:.2f}; halves "
@@ -97,8 +108,21 @@ def _print_selfcalib(res, calib: Calibration) -> None:
     else:
         p("rolling shutter   readout not observable in this recording (needs faster rotation "
           "or a higher IMU rate)")
-    p(f"fit quality       correlation {res.correlation:.2f}, residual "
+    p(f"fit quality       correlation {res.correlation:.2f} (next-best peak "
+      f"{res.peak_ratio * 100:.0f} % of it), residual "
       f"{res.residual_rms:.3f} rad/s, {res.n_pairs} frame pairs")
+    d = getattr(res, "distortion", None)
+    if d is None:
+        p("lens distortion   not estimated (too few rotation-only frame pairs)")
+    else:
+        p(f"lens distortion   k1 {d.k1:+.3f}: {d.corner_shift_px:+.1f} px at the image corner "
+          f"({d.work_size[0]}x{d.work_size[1]}; halves {d.corner_shift_halves_px[0]:+.1f} / "
+          f"{d.corner_shift_halves_px[1]:+.1f}) -> "
+          + ("used" if d.significant else "not used, not clearly different from zero or "
+             "inconsistent"))
+    if vm is not None and len(vm.t_a):
+        p(f"rotation model    rotation-only for {vm.n_rotation_model} of {len(vm.t_a)} pairs "
+          "(little parallax), essential matrix for the rest")
     for m in res.messages:
         console.print(f"[yellow]\\[WARN][/yellow] {m}", highlight=False)
 
@@ -107,12 +131,19 @@ def _apply_selfcalib(res, calib: Calibration) -> Calibration:
     """Adopt self-calibration values only where the estimate is trustworthy."""
     prov = dict(calib.provenance)
     out = calib
-    if res.correlation >= 0.6 and np.isfinite(res.td_std_s) and res.td_std_s < 0.003:
+    from .selfcalib.gyro_visual import PEAK_RATIO_MAX
+    if (res.correlation >= 0.6 and np.isfinite(res.td_std_s) and res.td_std_s < 0.003
+            and res.peak_ratio <= PEAK_RATIO_MAX):
         out = replace(out, td_s=float(res.td_s))
         prov["td_s"] = "self-calibration (gyro vs. image motion)"
     if res.snap_angle_deg < 8.0 and res.axis_excitation[1] >= 0.08:
         out = replace(out, R_imu_cam=np.array(res.R_imu_cam_snapped).tolist())
         prov["R_imu_cam"] = "self-calibration, snapped to axis-aligned mounting"
+    d = getattr(res, "distortion", None)
+    if d is not None and d.significant:
+        # k1 refers to normalised coordinates, so it holds at every image size.
+        out = replace(out, distortion=[float(d.k1), float(d.k2), 0.0, 0.0])
+        prov["distortion"] = "self-calibration (gyro-predicted feature motion), radial k1"
     return replace(out, provenance=prov)
 
 
@@ -124,12 +155,12 @@ def selfcalib(session: Path,
     rec = _load(session)
     _, info = chk.run_checks(rec, decode=False)
     calib = default_calibration(rec, info)
-    try:
-        res = _selfcalib(rec, info, calib, search, seconds)
-    except ValueError as e:
-        console.print(f"[bold red]Self-calibration failed:[/bold red] {e}")
+    res, vm, motion = _selfcalib(rec, info, calib, search, seconds)
+    print_findings(motion, "Image motion")
+    if res is None:
+        console.print("[bold red]Self-calibration failed.[/bold red]")
         raise typer.Exit(1)
-    _print_selfcalib(res, calib)
+    _print_selfcalib(res, calib, vm)
 
 
 def _open_file(path: Path) -> None:
@@ -190,14 +221,20 @@ def run(session: Path = typer.Argument(None, help="Session folder. Without it, e
         force: bool = typer.Option(False, help="Continue despite failed checks."),
         inbox: Path = typer.Option(Path("inbox"), help="Folder you drop recordings into."),
         again: bool = typer.Option(False, help="Inbox mode: also redo finished recordings."),
-        no_open: bool = typer.Option(False, help="Do not open the plot at the end.")):
+        no_open: bool = typer.Option(False, help="Do not open the plot at the end."),
+        odometry: bool = typer.Option(False, help="Loop closure off: pure odometry, so the "
+                                      "start-to-end distance of a closed loop measures drift."),
+        imu_noise_from_static: bool = typer.Option(
+            False, help="Use IMU white noise measured while the phone lay still (inflated "
+            "5x) instead of generic phone values.")):
     """Full pipeline: check, self-calibrate, convert, run ORB-SLAM3, plot.
 
     Without SESSION: drop recordings (folders or zips, e.g. from AirDrop) into ./inbox and
     run this; everything new in there is processed.
     """
+    extra = {"odometry": odometry, "static_noise": imu_noise_from_static}
     if session is not None:
-        _run_one(session, out, mono, no_selfcalib, calibration, min_side, force, no_open)
+        _run_one(session, out, mono, no_selfcalib, calibration, min_side, force, no_open, **extra)
         return
     sessions = _inbox_sessions(inbox)
     todo = [s for s in sessions
@@ -214,7 +251,7 @@ def run(session: Path = typer.Argument(None, help="Session folder. Without it, e
     for k, s in enumerate(todo, 1):
         console.rule(f"[bold]Recording {k} of {len(todo)}: {s.name}[/bold]")
         try:
-            _run_one(s, None, mono, no_selfcalib, calibration, min_side, force, no_open)
+            _run_one(s, None, mono, no_selfcalib, calibration, min_side, force, no_open, **extra)
         except typer.Exit as e:
             if e.exit_code not in (0, None):
                 failed.append(s.name)
@@ -227,8 +264,60 @@ def run(session: Path = typer.Argument(None, help="Session folder. Without it, e
         raise typer.Exit(1)
 
 
+def _apply_static_noise(rec, calib: Calibration) -> Calibration:
+    from .imu_noise import INFLATION, estimate_static
+    st = estimate_static(rec)
+    if st is None:
+        console.print("[yellow]\\[WARN][/yellow] --imu-noise-from-static: the phone never lay "
+                      "still for 2 s; generic IMU noise is used.", highlight=False)
+        return calib
+    noise = dict(calib.imu_noise, gyro_noise=INFLATION * st.gyro_noise,
+                 accel_noise=INFLATION * st.accel_noise)
+    prov = dict(calib.provenance, imu_noise=f"white noise measured at rest ({st.duration_s:.1f} "
+                f"s) x{INFLATION:g}; random walks generic")
+    return replace(calib, imu_noise=noise, provenance=prov)
+
+
+def _print_result(summary: dict, metric: bool) -> None:
+    unit = "m" if metric else "units (no scale)"
+    console.print(f"  path length {summary['path_length']:.2f} {unit}, start-to-end distance "
+                  f"{summary['start_end_distance']:.2f}", highlight=False)
+    pct = summary.get("start_end_pct_of_path")
+    lc = summary.get("loop_check")
+    if pct is not None:
+        if summary.get("loop_closing") is False:
+            from .evaluate import VO_DRIFT_BAND_PCT
+            lo, hi = VO_DRIFT_BAND_PCT
+            console.print(f"  odometry drift  {pct:.1f} % of the path (visual odometry typically "
+                          f"drifts {lo:g}-{hi:g} %; valid only if the recording ends where it "
+                          "started)", highlight=False)
+        else:
+            console.print("  [dim]loop closure was on, so the start-to-end distance is not "
+                          "odometry drift; rerun with --odometry to measure drift[/dim]",
+                          highlight=False)
+    if lc is not None:
+        if lc.get("returned"):
+            console.print(f"  [green]\\[ ok ][/green] the recording ends where it started: first and "
+                          f"last image match ({lc['inliers']} matches, parallax "
+                          f"{lc['parallax_deg']:.0f} deg)", highlight=False)
+        elif lc.get("overlap"):
+            console.print(f"  [yellow]\\[WARN][/yellow] first and last image show the same scene "
+                          f"but from another place (parallax {lc['parallax_deg']:.0f} deg): "
+                          "start-to-end distance is no error measure", highlight=False)
+        else:
+            console.print(f"  [yellow]\\[WARN][/yellow] first and last image do not match "
+                          f"({lc['inliers']} geometric matches): the recording did not end where "
+                          "it started, so start-to-end distance is no error measure",
+                          highlight=False)
+    if "ate_rmse_se3" in summary:
+        console.print(f"  vs. phone tracker: ATE {summary['ate_rmse_se3']:.3f} m (SE3), "
+                      f"{summary['ate_rmse_sim3']:.3f} m (Sim3), scale "
+                      f"{summary['scale_est_to_ref']:.3f}", highlight=False)
+
+
 def _run_one(session: Path, out: Path | None, mono: bool, no_selfcalib: bool,
-             calibration: Path | None, min_side: int, force: bool, no_open: bool) -> None:
+             calibration: Path | None, min_side: int, force: bool, no_open: bool,
+             odometry: bool = False, static_noise: bool = False) -> None:
     from .configs.orbslam3 import write_orbslam3_yaml
     from .evaluate import evaluate
     from .export.euroc import export_euroc
@@ -259,13 +348,17 @@ def _run_one(session: Path, out: Path | None, mono: bool, no_selfcalib: bool,
 
     t0 = time.time()
     calib = Calibration.from_json(calibration) if calibration else default_calibration(rec, info)
+    vm = None
     if not no_selfcalib and not calibration:
-        try:
-            res = _selfcalib(rec, info, calib, 0.5, 60.0)
-            _print_selfcalib(res, calib)
+        res, vm, motion = _selfcalib(rec, info, calib, 0.5, 60.0)
+        print_findings(motion, "Image motion")
+        findings = findings + motion
+        if res is not None:
+            _print_selfcalib(res, calib, vm)
             calib = _apply_selfcalib(res, calib)
-        except ValueError as e:
-            console.print(f"[yellow]\\[WARN][/yellow] Self-calibration skipped: {e}")
+    print_assumptions(findings)
+    if static_noise:
+        calib = _apply_static_noise(rec, calib)
     timing["selfcalib"] = time.time() - t0
     console.rule("2/5  Calibration in use")
     for k, v in calib.provenance.items():
@@ -281,7 +374,7 @@ def _run_one(session: Path, out: Path | None, mono: bool, no_selfcalib: bool,
     console.print(f"  {exp['frames']} frames at {exp['fps']:.1f} fps, "
                   f"{calib_x.camera.width}x{calib_x.camera.height}, {exp['imu_samples']} IMU "
                   f"samples -> {out / 'euroc'}", highlight=False)
-    write_orbslam3_yaml(calib_x, exp["fps"], out / "orbslam3.yaml")
+    write_orbslam3_yaml(calib_x, exp["fps"], out / "orbslam3.yaml", loop_closing=not odometry)
     timing["convert"] = time.time() - t0
 
     console.rule("4/5  ORB-SLAM3")
@@ -314,19 +407,127 @@ def _run_one(session: Path, out: Path | None, mono: bool, no_selfcalib: bool,
 
     console.rule("5/5  Result")
     ref = out / "euroc" / "reference_tum.txt"
-    summary = evaluate(result.trajectory, out, ref if ref.is_file() else None,
-                       title=f"{rec.root.name} ({rec.source})")
-    unit = "m" if result.trajectory.name.startswith("f_inertial") else "units (no scale)"
-    console.print(f"  path length {summary['path_length']:.2f} {unit}, start-to-end distance "
-                  f"{summary['start_end_distance']:.2f}", highlight=False)
-    if "ate_rmse_se3" in summary:
-        console.print(f"  vs. phone tracker: ATE {summary['ate_rmse_se3']:.3f} m (SE3), "
-                      f"{summary['ate_rmse_sim3']:.3f} m (Sim3), scale "
-                      f"{summary['scale_est_to_ref']:.3f}", highlight=False)
+    traj, metric = result.trajectory, result.trajectory.name.startswith("f_inertial")
+    if not metric:
+        from .monoscale import estimate_scale, write_scaled
+        est = estimate_scale(traj, out / "euroc", calib_x.R_imu_cam)
+        if est is None:
+            console.print("  metric scale: too little tracked motion to estimate it from the "
+                          "accelerometer", highlight=False)
+        else:
+            console.print(f"  metric scale from the accelerometer (loosely coupled): "
+                          f"{est.scale:.3f} m per unit (halves {est.scale_halves[0]:.3f} / "
+                          f"{est.scale_halves[1]:.3f}, gravity {est.gravity_free_norm:.2f} m/s^2)",
+                          highlight=False)
+            if est.trustworthy:
+                traj = out / "f_mono_metric.txt"
+                write_scaled(result.trajectory, traj, est.scale)
+                metric = True
+            else:
+                console.print(f"  [yellow]\\[WARN][/yellow] not used: {est.reason}",
+                              highlight=False)
+    summary = evaluate(traj, out, ref if ref.is_file() else None,
+                       title=f"{rec.root.name} ({rec.source})", euroc=out / "euroc",
+                       loop_closing=not odometry)
+    _print_result(summary, metric)
+    from .viewer import build_viewer
+    viewer = build_viewer(out, traj, out / "euroc", ref if ref.is_file() else None,
+                          title=f"{rec.root.name} ({rec.source})", vm=vm, td_s=calib.td_s,
+                          metric=metric)
+    console.print(f"  viewer: {viewer}", highlight=False)
     console.print(f"  plot: {out / 'trajectory.png'}\n  total time {timing['total']:.0f} s",
                   highlight=False)
     if not no_open:
         _open_file(out / "trajectory.png")
+
+
+@app.command()
+def repeat(run_dir: Path = typer.Argument(..., help="Output folder of an earlier `run`, e.g. "
+                                          "runs/advio-15."),
+           n: int = typer.Option(5, "-n", help="Number of ORB-SLAM3 runs."),
+           odometry: bool = typer.Option(False, help="Loop closure off (drift measurement)."),
+           mono: bool = typer.Option(False, help="Monocular only.")):
+    """Run ORB-SLAM3 N times on a converted recording and report median and spread.
+
+    ORB-SLAM3 is not deterministic (RANSAC, multithreading), so one run says little; the
+    lecture recommends error statistics and boxplots (VAMR L10).
+    """
+    import re
+
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    from .evaluate import evaluate
+    from .runners.orbslam3 import docker_running, run_orbslam3
+
+    euroc, settings = run_dir / "euroc", run_dir / "orbslam3.yaml"
+    if not (euroc / "timestamps.txt").is_file() or not settings.is_file():
+        console.print(f"[bold red]{run_dir} has no converted recording.[/bold red] Run "
+                      "`phone2vio run <session>` first.", highlight=False)
+        raise typer.Exit(2)
+    if not docker_running():
+        console.print("[bold red]Docker is not running.[/bold red]")
+        raise typer.Exit(1)
+    mode = ("odometry" if odometry else "slam") + ("-mono" if mono else "")
+    base = run_dir / f"repeat-{mode}"
+    base.mkdir(exist_ok=True)
+    text = settings.read_text()
+    lc_line = f"loopClosing: {0 if odometry else 1}"
+    if re.search(r"^loopClosing:", text, flags=re.MULTILINE):
+        text = re.sub(r"^loopClosing:.*$", lc_line, text, flags=re.MULTILINE)
+    else:
+        text = text.replace("Camera.RGB: 1", f"Camera.RGB: 1\n{lc_line}")
+    (base / "orbslam3.yaml").write_text(text)
+    ref = euroc / "reference_tum.txt"
+
+    rows = []
+    for k in range(1, n + 1):
+        out = base / f"{k:02d}"
+        with console.status(f"ORB-SLAM3 run {k} of {n} ({mode})..."):
+            r = run_orbslam3(euroc, base / "orbslam3.yaml", out, inertial=not mono)
+        row = {"run": k, "ok": r.ok, "coverage": r.coverage, "seconds": r.seconds}
+        if r.trajectory is not None:
+            row.update(evaluate(r.trajectory, out, ref if ref.is_file() else None,
+                                euroc=euroc if k == 1 else None, loop_closing=not odometry))
+        rows.append(row)
+        console.print(f"  run {k}: " + ("ok" if r.ok else "[red]failed[/red]")
+                      + f", {r.coverage * 100:.0f} % tracked"
+                      + (f", start-end {row['start_end_distance']:.2f}"
+                         if "start_end_distance" in row else "")
+                      + (f", ATE {row['ate_rmse_se3']:.3f} m" if "ate_rmse_se3" in row else ""),
+                      highlight=False)
+
+    metrics = [("start_end_pct_of_path", "start-end [% of path]"),
+               ("ate_rmse_se3", "ATE SE3 [m]"), ("ate_rmse_sim3", "ATE Sim3 [m]"),
+               ("scale_est_to_ref", "scale vs. reference"), ("coverage", "frames tracked")]
+    stats = {"mode": mode, "runs": n, "succeeded": sum(r["ok"] for r in rows)}
+    present = []
+    for key, label in metrics:
+        vals = [r[key] for r in rows if key in r]
+        if vals:
+            v = np.array(vals, float)
+            stats[key] = {"median": float(np.median(v)), "min": float(v.min()),
+                          "max": float(v.max()), "values": v.tolist()}
+            present.append((key, label, v))
+    (base / "repeats.json").write_text(json.dumps({"stats": stats, "runs": rows}, indent=2,
+                                                  default=str))
+    if present:
+        fig, axes = plt.subplots(1, len(present), figsize=(2.6 * len(present), 3.4))
+        for ax, (_, label, v) in zip(np.atleast_1d(axes), present):
+            ax.boxplot(v, widths=0.5)
+            ax.plot(np.ones(len(v)), v, "k.", alpha=0.6)
+            ax.set_title(label, fontsize=9); ax.set_xticks([]); ax.grid(alpha=0.3)
+        fig.suptitle(f"{run_dir.name}: {stats['succeeded']} of {n} ORB-SLAM3 runs ({mode})",
+                     fontsize=10)
+        fig.tight_layout()
+        fig.savefig(base / "repeats.png", dpi=130)
+        plt.close(fig)
+    console.rule(f"{stats['succeeded']} of {n} runs succeeded ({mode})")
+    for key, label, v in present:
+        console.print(f"  {label:<24} median {np.median(v):.3f}  range {v.min():.3f}-"
+                      f"{v.max():.3f}", highlight=False)
+    console.print(f"  -> {base / 'repeats.png'}, {base / 'repeats.json'}", highlight=False)
 
 
 @app.command()
