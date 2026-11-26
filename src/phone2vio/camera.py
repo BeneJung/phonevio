@@ -56,7 +56,7 @@ def intrinsics_from_metadata(rec: Recording, info: VideoInfo) -> Pinhole:
     if iw is None and cx is not None and cy is not None:
         ratio = (2 * cx + 1) / w
         if abs(ratio - 1) > 0.05 and abs((2 * cy + 1) / h - ratio) < 0.05 * ratio:
-            iw, ih = w * ratio, h * ratio
+            iw = w * ratio
     if iw is not None and abs(iw - w) > 1:
         s = w / iw
         fx, fy = fx * s, fy * s
