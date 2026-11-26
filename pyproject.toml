@@ -34,5 +34,11 @@ packages = ["src/phone2vio"]
 [tool.ruff]
 line-length = 100
 
+[tool.ruff.lint]
+# Core rules only (ruff's classic default), so newer ruff versions don't add rules on their own.
+# E702 (semicolons) and E731 (lambda assignment) are used on purpose in compact numeric code.
+select = ["E4", "E7", "E9", "F"]
+ignore = ["E702", "E731"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

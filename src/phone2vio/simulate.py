@@ -81,9 +81,14 @@ def simulate(out_dir: Path, cfg: SimConfig | None = None) -> dict:
 
     u, v = np.meshgrid(np.arange(W, dtype=np.float64), np.arange(H, dtype=np.float64))
     rays = np.stack([(u - cx) / cfg.fx, (v - cy) / cfg.fx, np.ones_like(u)], axis=-1)
-    writer = cv2.VideoWriter(str(out_dir / "movie.mp4"), cv2.VideoWriter_fourcc(*"mp4v"),
-                             cfg.fps, (W, H), isColor=False)
-    if not writer.isOpened():
+    # mp4v works with OpenCV's FFmpeg backend (Linux); the macOS wheels of OpenCV 5 only
+    # write mp4 through AVFoundation, which needs avc1 (H.264).
+    for codec in ("mp4v", "avc1"):
+        writer = cv2.VideoWriter(str(out_dir / "movie.mp4"), cv2.VideoWriter_fourcc(*codec),
+                                 cfg.fps, (W, H), isColor=False)
+        if writer.isOpened():
+            break
+    else:
         raise OSError("OpenCV cannot write mp4 on this machine.")
     row_frac = (np.arange(H) + 0.5) / H
     for i in range(n):
