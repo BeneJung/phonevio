@@ -43,7 +43,7 @@ What the project description asks for, and where it lives in the repo:
 
 The tasks are GitHub issues, grouped into weekly milestones with due dates:
 W1 own recordings and setup (6 Dec), W2 feature freeze and experiments (13 Dec),
-W3 report draft and README (20 Dec), W4 submission (Wed 23 Dec; the official deadline, 4 Jan 2027, 23:59, stays as buffer).
+W3 report draft and README (Fri 18 Dec), W4 submission (Wed 23 Dec; the official deadline, 4 Jan 2027, 23:59, stays as buffer).
 Labels name the work package (A recordings, B packaging, C evaluation, D pipeline). Issues are
 unassigned; we distribute them in the team meeting.
 
@@ -130,15 +130,16 @@ comes first.
 
 ## Schedule
 
-Proposal: finish before Christmas. The official deadline (Mon 4 Jan) stays as buffer.
+Submit on Wed 23 Dec. The official deadline (Mon 4 Jan) stays as buffer; the exam is on 7 Jan.
+Revised on 26 Nov: the first week's goal (own recordings) was missed, so everything moved by
+about a week. The milestones W1-W4 on GitHub carry these dates.
 
-| Week ending | Goal | Done when |
+| Due | Milestone | Done when |
 |---|---|---|
-| Sun 22 Nov | Own recording runs | Everyone runs `doctor` and the ADVIO demo. Recordings from at least two of our iPhones run through `phone2vio run`. ORB-SLAM3 pinned to a commit. Kalibr starts in Docker. |
-| Sun 29 Nov | Data and building blocks | Dataset recorded (20+ sessions). `phone2vio kalibr` works. Readout time estimated on real recordings. Prebuilt image. |
-| Sun 6 Dec | Experiments | Feature freeze. All experiments run; two people outside the team have tried the demo. |
-| Sun 13 Dec | Report and README | Figures final, report draft complete, README final. |
-| Sun 20 Dec | Done | Everyone has read it; fresh-user test repeated on the final README. Submit on 21 or 22 Dec. |
+| Sun 6 Dec | W1 Own recordings and setup | Own recordings from at least two iPhones run end to end. Prebuilt image. Report skeleton. Branch reviewed and merged. |
+| Sun 13 Dec | W2 Feature freeze and experiments | No new features. About 10 own loops recorded, all experiments run, two people outside the team tried the demo. |
+| Fri 18 Dec | W3 Report draft and README | Figures final, report draft complete, README final. |
+| Wed 23 Dec | W4 Submission | Everyone has read it; fresh-user test repeated on the final README; submitted. |
 
 Dropped to make this fit: OpenVINS as a second system, and iPhones without LiDAR (named as a
 limitation in the report).
