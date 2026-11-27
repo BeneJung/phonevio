@@ -536,3 +536,32 @@ and leads in one of three. Not used.
 three red states in eight recordings are too few to find one. Every recording made with
 the app now logs the tracker's numbers (`guidance.csv`); recordings in which the red state
 occurs are the data for this.
+
+## Recording in landscape (27 Nov 2026)
+
+**Observation.** The app is used in portrait, but the stored video plays sideways. Reason:
+the sensor is mounted in landscape and ARKit hands out its picture unrotated; the app
+stores it as it comes (so the stored intrinsics fit) and only turns the preview.
+
+**Reasoning.** Holding the phone in landscape changes nothing in the stored data or in the
+pipeline. It may still help: the picture is 4:3, so the wide side (about 60 degrees instead
+of 47) is then horizontal, and most motion in a recording is horizontal (panning, walking
+around an object). Points should stay in view longer, which is what runs out in the two
+failures of stage 3d. This is expected, not measured.
+
+**What was built.** The recording screen now works held either way, in the manner of the
+system camera: the screen stays in portrait, so the camera picture is right without any
+change to the renderer, and only the texts and buttons turn to face the person (banner and
+reserve bar along the upper long edge of the picture; fps, time and "Hints" button turned
+and moved into the strip beside it). How the phone is held is taken from the accelerometer
+(smoothed gravity, decided only when clearly on one side), not from the system's
+orientation, so it also works with the rotation lock on. `guidance.csv` has a new last
+column `orientation`: `portrait`, `landscape` (top of the phone to the left, stored video
+upright) or `landscape_flipped` (video upside down; no difference to the odometry).
+
+**Not decided.** Whether to only hint at landscape or to require it. To be decided from
+paired recordings: same scene and motion, once in portrait and once in landscape,
+including a pan; compared on mappable points in `guidance.csv` and on the odometry result.
+
+**Not verified.** Built for iOS only. The direction in which the texts turn follows from
+the axis conventions and has not been seen on a device.
