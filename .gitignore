@@ -10,3 +10,4 @@ dist/
 *.bag
 .DS_Store
 /inbox/
+/eval/

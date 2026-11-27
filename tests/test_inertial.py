@@ -95,3 +95,27 @@ def test_refine_two_view_recovers_orientation_error():
     w, t = refine_two_view(d1, rays2, Rotation.identity(), t0, 0.1, 1 / 500)
     assert (Rotation.from_rotvec(w).inv() * R2).magnitude() < 2e-3
     assert abs(t @ t_true / np.linalg.norm(t_true)) > 0.999
+
+
+def test_inertial_prior_carried_to_the_next_keyframe():
+    """Marginalising the old keyframe: with bias and gravity known, an unknown velocity
+    becomes as well known as the accelerometer and the two positions allow; a well known
+    one stays well known; bias and gravity only widen by their random walk."""
+    from phone2vio.vio.vo import advance_inertial_prior
+
+    dt, acc = 0.2, 0.03
+    sig_p, sig_v = 0.5 * acc * dt**2 + 1e-3, acc * dt + 5e-3
+    RA, RB = 0.5 * dt**2 * np.eye(3), dt * np.eye(3)
+    tight = 1e-10
+    for prior_v in (0.5, 0.01):
+        cov = np.diag(np.r_[np.full(3, prior_v**2), np.full(6, tight)])
+        out = advance_inertial_prior(cov, dt, RA, RB, acc, 0.0, 0.0)
+        # v_i from the two positions (sigma sig_p / dt) fused with the prior, then one
+        # accelerometer step (sigma sig_v) to v_j
+        var_i = 1.0 / (1.0 / prior_v**2 + dt**2 / sig_p**2)
+        assert np.allclose(np.diag(out)[:3], var_i + sig_v**2, rtol=1e-3)
+        assert np.all(np.diag(out)[3:] < 2 * tight)
+    out = advance_inertial_prior(np.diag(np.full(9, 1e-4)), dt, RA, RB, acc, 0.002, 0.02)
+    assert np.all(np.linalg.eigvalsh(out) > 0)
+    wide = advance_inertial_prior(np.diag(np.full(9, 1e-4)), dt, RA, RB, acc, 0.02, 0.2)
+    assert np.all(np.diag(wide)[3:] > np.diag(out)[3:])

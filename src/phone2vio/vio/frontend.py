@@ -115,6 +115,20 @@ class FrontendConfig:
     # frame (image motion from translation changes slowly). Without it the prediction is
     # wrong when the camera circles a near object: rotation and translation then cancel.
     carry_residual: bool = True
+    # A new corner is kept only if KLT can follow it into the previous image and back
+    # (about half of all new corners cannot, and would be lost one frame later).
+    verify_new: bool = True
+    detect_quality: float = 0.01  # Shi-Tomasi threshold relative to the strongest corner
+    detect_over: float = 2.0  # candidates detected per free slot (verification discards some)
+    # Points whose window reaches outside the image get a second try with this smaller
+    # window on the full-size image (0: off). The gyro start is good to about a pixel.
+    # Off: it keeps points a frame longer but did not change the odometry.
+    edge_win: int = 0
+    # KLT assumes that a point keeps its brightness. Divide every image by its own local
+    # mean (Gaussian of this width in px; 0: off), which removes brightness changes that
+    # vary slowly over the image (exposure steps, lamp flicker). Without it single frames
+    # lost more than half of all points at once.
+    gain_sigma: float = 10.0
 
 
 @dataclass
@@ -223,8 +237,27 @@ def run_frontend(seq: Sequence, cfg: FrontendConfig, max_frames: int | None = No
         mask[:, :cfg.border], mask[:, -cfg.border:] = 0, 0
         for x, y in pts:
             cv2.circle(mask, (int(round(x)), int(round(y))), cfg.min_distance, 0, -1)
-        new = cv2.goodFeaturesToTrack(img, want, 0.01, cfg.min_distance, mask=mask)
+        new = cv2.goodFeaturesToTrack(img, int(np.ceil(want * cfg.detect_over)),
+                                      cfg.detect_quality, cfg.min_distance, mask=mask)
         return np.zeros((0, 2), np.float32) if new is None else new.reshape(-1, 2)
+
+    def klt(a: np.ndarray, b: np.ndarray, p: np.ndarray, start: np.ndarray, par: dict):
+        """Follow p from image a into b starting at `start`; forward-backward checked."""
+        p1 = p.astype(np.float32).reshape(-1, 1, 2)
+        init = start.astype(np.float32).reshape(-1, 1, 2).copy()
+        p2, st, _ = cv2.calcOpticalFlowPyrLK(a, b, p1, init,
+                                             flags=cv2.OPTFLOW_USE_INITIAL_FLOW, **par)
+        back, st2, _ = cv2.calcOpticalFlowPyrLK(b, a, p2, p1.copy(),
+                                                flags=cv2.OPTFLOW_USE_INITIAL_FLOW, **par)
+        q = p2.reshape(-1, 2)
+        fb = np.linalg.norm(back.reshape(-1, 2) - p, axis=1)
+        return q, (st.ravel() == 1) & (st2.ravel() == 1) & (fb < cfg.fb_px) & inside(q)
+
+    def edge_distance(p: np.ndarray) -> np.ndarray:
+        return np.minimum.reduce([p[:, 0], W - 1 - p[:, 0], p[:, 1], H - 1 - p[:, 1]])
+
+    reach = (cfg.win // 2) * 2 ** levels  # how far the window extends on the coarsest level
+    lk_edge = dict(winSize=(cfg.edge_win, cfg.edge_win), maxLevel=0, criteria=crit)
 
     stats: list[FrameStats] = []
     lengths: list[int] = []
@@ -237,8 +270,13 @@ def run_frontend(seq: Sequence, cfg: FrontendConfig, max_frames: int | None = No
     prev = None
     n = len(seq.images) if max_frames is None else min(max_frames, len(seq.images))
     for k in range(n):
-        img = cv2.imread(str(seq.images[k]), cv2.IMREAD_GRAYSCALE)
+        raw = cv2.imread(str(seq.images[k]), cv2.IMREAD_GRAYSCALE)
         tic = time.perf_counter()
+        img = raw
+        if cfg.gain_sigma > 0:
+            f32 = raw.astype(np.float32)
+            mean = cv2.GaussianBlur(f32, (0, 0), cfg.gain_sigma)
+            img = np.clip(96.0 * (f32 + 8.0) / (mean + 8.0), 0, 255).astype(np.uint8)
         if prev is not None and len(pts):
             t1, t2 = seq.t[k - 1], seq.t[k]
             r1 = rays(pts)
@@ -251,17 +289,19 @@ def run_frontend(seq: Sequence, cfg: FrontendConfig, max_frames: int | None = No
             start = pred + resid * (t2 - t1) if cfg.carry_residual else pred
             p1 = pts.astype(np.float32).reshape(-1, 1, 2)
             if cfg.use_gyro:
-                init = start.astype(np.float32).reshape(-1, 1, 2).copy()
-                p2, st, _ = cv2.calcOpticalFlowPyrLK(prev, img, p1, init,
-                                                     flags=cv2.OPTFLOW_USE_INITIAL_FLOW, **lk)
-                back, st2, _ = cv2.calcOpticalFlowPyrLK(img, prev, p2, p1.copy(),
-                                                        flags=cv2.OPTFLOW_USE_INITIAL_FLOW, **lk)
+                q, ok = klt(prev, img, pts, start, lk)
+                if cfg.edge_win:
+                    again = np.flatnonzero(
+                        ~ok & cand & (np.minimum(edge_distance(pts), edge_distance(start)) < reach))
+                    if len(again):
+                        q2, ok2 = klt(prev, img, pts[again], start[again], lk_edge)
+                        q[again[ok2]], ok[again[ok2]] = q2[ok2], True
             else:
                 p2, st, _ = cv2.calcOpticalFlowPyrLK(prev, img, p1, None, **lk)
                 back, st2, _ = cv2.calcOpticalFlowPyrLK(img, prev, p2, None, **lk)
-            q = p2.reshape(-1, 2)
-            fb = np.linalg.norm(back.reshape(-1, 2) - pts, axis=1)
-            ok = (st.ravel() == 1) & (st2.ravel() == 1) & (fb < cfg.fb_px) & inside(q)
+                q = p2.reshape(-1, 2)
+                fb = np.linalg.norm(back.reshape(-1, 2) - pts, axis=1)
+                ok = (st.ravel() == 1) & (st2.ravel() == 1) & (fb < cfg.fb_px) & inside(q)
             inl = np.zeros(len(pts), bool)
             gin = np.zeros(len(pts), bool)
             sel = np.flatnonzero(ok)
@@ -283,7 +323,14 @@ def run_frontend(seq: Sequence, cfg: FrontendConfig, max_frames: int | None = No
             lengths += list(k - 1 - born[~inl])
             resid = ((q - pred) / (t2 - t1))[inl]
             pts, ids, born = q[inl], ids[inl], born[inl]
-        new = detect(img, pts)
+        new = detect(raw, pts)
+        if len(new) and cfg.verify_new and cfg.use_gyro and prev is not None:
+            back_pred = pixels(gyro.rays_forward(rays(new), np.full(len(new), seq.t[k]),
+                                                 np.full(len(new), seq.t[k - 1])))
+            base = np.median(resid, axis=0) if len(resid) else np.zeros(2)
+            _, good = klt(img, prev, new, back_pred - base * (seq.t[k] - seq.t[k - 1]), lk)
+            new = new[good]
+        new = new[:max(cfg.max_features - len(pts), 0)]
         if len(new):
             pts = np.vstack([pts, new]) if len(pts) else new
             ids = np.r_[ids, np.arange(next_id, next_id + len(new))]
