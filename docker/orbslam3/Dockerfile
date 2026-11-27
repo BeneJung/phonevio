@@ -16,7 +16,9 @@ RUN git clone --depth 1 --branch v0.9.2 https://github.com/stevenlovegrove/Pango
  && cmake --build /opt/Pangolin/build -j${JOBS} \
  && cmake --install /opt/Pangolin/build && ldconfig
 
-ARG ORBSLAM3_COMMIT=master
+# Pinned to the upstream master head (unchanged since 2022: v1.0 plus fixes), so every build
+# compiles the same code.
+ARG ORBSLAM3_COMMIT=4452a3c4ab75b1cde34e5505a36ec3f9edcdc4c4
 RUN git clone https://github.com/UZ-SLAMLab/ORB_SLAM3.git /opt/ORB_SLAM3 \
  && cd /opt/ORB_SLAM3 && git checkout ${ORBSLAM3_COMMIT}
 WORKDIR /opt/ORB_SLAM3

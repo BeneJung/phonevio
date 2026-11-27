@@ -71,7 +71,9 @@ alignment).
    Every recording in `inbox/` that has no result yet is checked, calibrated and run, and the
    trajectory plot opens. Run it again after dropping the next recording.
 
-Output goes to `runs/<session>/`: `trajectory.png`, the trajectory in TUM format
+Output goes to `runs/<session>/`: `viewer.html` (open it in any browser: image, feature
+counts, local and full trajectory on a time slider, everything embedded in the one file),
+`trajectory.png`, the trajectory in TUM format
 (`f_inertial.txt`), the converted EuRoC dataset, the calibration that was used and where
 each value came from (`euroc/calibration.json`), the ORB-SLAM3 log, and `timing.json`.
 A folder elsewhere: `uv run phone2vio run <folder>`. Android over USB: `uv run phone2vio pull`.
@@ -87,13 +89,23 @@ about 60 Hz, no focus lock, and no camera intrinsics, so the focal length is a g
 
 | Step | What happens | Why |
 |---|---|---|
-| 1 Check | Frame count vs. timestamps, dropped frames, IMU rate and gaps, shared clock, accelerometer units and gravity, motion excitation, autofocus drift, exposure, texture, blur | Most failed VIO runs are bad recordings. Each finding comes with a fix |
-| 2 Self-calibrate | Camera-IMU time offset, mounting rotation and gyro bias from gyro vs. image motion; rolling-shutter readout time when observable | No calibration target needed. ORB-SLAM3 models neither time offset nor rolling shutter, so the offset must be removed beforehand |
+| 1 Check | Frame count vs. timestamps, dropped frames, IMU rate and gaps, shared clock, accelerometer units and gravity, motion excitation, IMU noise and gyro bias if the phone lay still, autofocus drift, plausibility of the intrinsics (square pixels, principal point, field of view), exposure, motion blur and rolling-shutter skew predicted from the gyro (pixels, with the time spans that are too fast), image noise (low light), texture count and coverage, repetitive texture, blur (measured after smoothing, so that noise does not pass for sharpness) | Most failed VIO runs are bad recordings. Each finding comes with a fix |
+| 2 Image motion + self-calibrate | KLT tracking checks the VO assumptions that need motion: overlap between frames, a static scene, parallax at the start. Then camera-IMU time offset, mounting rotation and gyro bias from gyro vs. image motion (rotation-only or essential-matrix model per frame pair); rolling-shutter readout time when observable | No calibration target needed. ORB-SLAM3 models neither time offset nor rolling shutter, so the offset must be removed beforehand |
 | 3 Convert | EuRoC/ASL folder; image timestamps shifted onto the IMU clock; frames resized | Standard input for ORB-SLAM3 and other systems |
-| 4 ORB-SLAM3 | Monocular-inertial in Docker, headless; falls back to monocular if inertial initialisation fails | No ROS, no local build |
-| 5 Result | Path length, start-to-end distance, plot; ATE against the phone's own tracker or ground truth when the recording has one | |
+| 4 ORB-SLAM3 | Monocular-inertial in Docker, headless; falls back to monocular if inertial initialisation fails. `--odometry` switches loop closure off | No ROS, no local build |
+| 5 Result | Path length, start-to-end distance and its share of the path, a check that the first and last image show the same place, plot; ATE against the phone's own tracker or ground truth when the recording has one | |
+
+The checks end with one line for the four assumptions visual odometry rests on (VAMR
+lecture 1): illumination, static scene, texture, overlap.
 
 Single steps: `phone2vio check <session>`, `phone2vio selfcalib <session>`.
+
+**Measuring drift.** Record a loop that ends at the start, then
+`uv run phone2vio run <session> --odometry`: with loop closure off, the start-to-end
+distance is the odometry drift (visual odometry typically drifts 0.1-2 % of the distance
+travelled). ORB-SLAM3 is not deterministic, so for numbers in a report use
+`uv run phone2vio repeat runs/<session> -n 5 --odometry`, which runs it five times and
+writes the median, the range and a boxplot to `runs/<session>/repeat-odometry/`.
 
 ## Supported recordings
 
@@ -126,9 +138,12 @@ Common cases:
 ## How the self-calibration works
 
 Angular velocity is measured twice: by the gyroscope, and by the camera (KLT tracks between
-frames, essential matrix, rotation). The magnitude of angular velocity does not depend on how
+frames, then the rotation: a 2-point rotation-only model, because over 66 ms the camera
+mostly rotates and the essential matrix is degenerate for pure rotation, or the essential
+matrix when it explains clearly more tracks). The magnitude of angular velocity does not depend on how
 the camera is mounted relative to the IMU, so cross-correlating the two magnitudes gives the
-time offset. With the offset known, an orthogonal Procrustes fit between the two 3-D signals
+time offset; if a second correlation peak comes within 90 % of the best one (periodic motion),
+the offset counts as ambiguous and is not used. With the offset known, an orthogonal Procrustes fit between the two 3-D signals
 gives the mounting rotation and the gyro bias, and the offset is refined on the full residual.
 Phones mount camera and IMU axis-aligned, so the rotation is snapped to the nearest of the 24
 axis-aligned rotations; this also detects portrait-encoded video and front cameras. For the
@@ -152,7 +167,20 @@ Background and sources: [docs/RESEARCH.md](docs/RESEARCH.md).
 ## Limitations
 
 - ORB-SLAM3 has no rolling-shutter model. Fast rotation degrades accuracy; record slowly.
-- Lens distortion is assumed zero and the camera-IMU translation is assumed zero.
+- Video stabilisation (electronic: per-frame crop and warp; optical: moving lens) is not
+  modelled: the camera model is assumed fixed. Whether Stray Scanner's ARKit video is stabilised
+  is untested; the recording guide asks to switch stabilisation off where possible.
+- The camera-IMU translation is assumed zero (ADVIO's Kalibr calibration puts it at 7.6 cm).
+- Lens distortion: the self-calibration estimates the radial coefficient k1 from
+  gyro-predicted feature motion (recovered within 0.01 in simulation) but uses it only when both
+  halves of the recording agree. On ADVIO-15 it finds the right sign and size (24 px at the
+  corner vs. 17 px from Kalibr) but not consistently, so zero is used there.
+- Monocular fallback: metric scale is estimated from the accelerometer over 2 s windows
+  (loosely coupled) and applied only when both halves agree. Monocular ORB-SLAM3 drifts in
+  scale (10 % between the halves of ADVIO-15), and on ADVIO-15 the second half is off, so the
+  estimate is reported but not used there.
 - IMU noise values are generic phone values, not per device.
 - Readout-time estimation needs fast rotation and an IMU rate of 100 Hz or more.
+- The parallax check cannot tell translation from rolling-shutter skew, so during fast
+  rotation it can report parallax that is not there.
 - The Kalibr path (target-based reference calibration) is not implemented yet.
