@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 
 import numpy as np
@@ -49,14 +50,29 @@ def load_stray(root: Path) -> Recording:
     else:
         warnings.append(f"Accelerometer magnitude is {mag:.2f}; expected about 1 (unit g) from "
                         "Stray Scanner. Values are used unchanged.")
-    # Each row pairs the latest accelerometer and gyroscope sample under one timestamp, so
-    # one of the two is up to a sample period old.
-    notes.append("accelerometer and gyroscope share one timestamp per row (app pairs the "
-                 "latest samples); up to one sample period of misalignment")
+    imu_t = to_ns(imu["timestamp"])
+    gyro = np.stack([imu["alpha_x"], imu["alpha_y"], imu["alpha_z"]], axis=1)
+    if (root / "gyro.csv").is_file() and (root / "accel.csv").is_file():
+        # phone2vio recorder: both sensors with their own timestamps. The gyroscope sets the
+        # IMU timeline (time offset and rolling shutter depend on it); the accelerometer is
+        # interpolated onto it.
+        g, a = _read_dict_csv(root / "gyro.csv"), _read_dict_csv(root / "accel.csv")
+        if len(g["timestamp"]) > 1 and len(a["timestamp"]) > 1:
+            factor = -9.80665 if 0.5 < mag < 2.0 else 1.0
+            imu_t = to_ns(g["timestamp"])
+            gyro = np.stack([g["x"], g["y"], g["z"]], axis=1)
+            accel = factor * np.stack(
+                [np.interp(g["timestamp"], a["timestamp"], a[k]) for k in "xyz"], axis=1)
+            notes.append("gyroscope and accelerometer read from gyro.csv and accel.csv (own "
+                         "timestamps); accelerometer interpolated onto the gyroscope times")
+    else:
+        # Each row pairs the latest accelerometer and gyroscope sample under one timestamp,
+        # so one of the two is up to a sample period old.
+        notes.append("accelerometer and gyroscope share one timestamp per row (app pairs the "
+                     "latest samples); up to one sample period of misalignment")
     rec = Recording(
         source="stray", root=root, video=root / "rgb.mp4",
-        frame_t_ns=frame_t, imu_t_ns=to_ns(imu["timestamp"]),
-        gyro=np.stack([imu["alpha_x"], imu["alpha_y"], imu["alpha_z"]], axis=1),
+        frame_t_ns=frame_t, imu_t_ns=imu_t, gyro=gyro,
         accel=accel, notes=notes, import_warnings=warnings,
         ref_poses=np.column_stack(
             [frame_t.astype(np.float64)] + [odo[k] for k in ("x", "y", "z", "qx", "qy", "qz", "qw")]
@@ -72,5 +88,15 @@ def load_stray(root: Path) -> Recording:
         rec.import_warnings.append(
             "No per-frame intrinsics in odometry.csv (old app version); using camera_matrix.csv."
         )
+    if (root / "frames.csv").is_file():
+        fr = _read_dict_csv(root / "frames.csv")
+        if len(fr.get("exposure_duration", ())) == len(frame_t):
+            rec.exposure_ns = np.round(fr["exposure_duration"] * 1e9)
+    if (root / "device.json").is_file():
+        dev = json.loads((root / "device.json").read_text())
+        rec.notes.append(f"device {dev.get('model', '?')}, {dev.get('system', '')} "
+                         f"{dev.get('system_version', '')}, video {dev.get('video_width')}x"
+                         f"{dev.get('video_height')} at {dev.get('video_fps')} fps, autofocus "
+                         f"{'on' if dev.get('autofocus') else 'off'}")
     rec.notes.append("Stray Scanner: ARKit poses available as reference trajectory")
     return rec

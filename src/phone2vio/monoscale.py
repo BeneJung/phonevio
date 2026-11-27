@@ -55,6 +55,10 @@ class _Window:
 
 def _load_tum(path: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     d = np.loadtxt(path, ndmin=2)
+    # After a tracking loss ORB-SLAM3 starts a new map and can write a frame twice; keep
+    # only rows whose time is later than every row before.
+    if len(d) > 1:
+        d = d[np.r_[True, d[1:, 0] > np.maximum.accumulate(d[:-1, 0])]]
     return d[:, 0] * 1e-9, d[:, 1:4], d[:, 4:8]  # t [s], p, q (x y z w)
 
 
