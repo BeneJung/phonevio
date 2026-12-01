@@ -22,12 +22,37 @@ app = typer.Typer(add_completion=False, no_args_is_help=True,
 REPO = Path(__file__).resolve().parents[2]
 
 
-def _load(session: Path):
+def _load(session: Path, preroll: bool = False):
     try:
-        return load_recording(session)
+        return load_recording(session, preroll=preroll)
     except (UnknownFormatError, FileNotFoundError, FileExistsError, ValueError) as e:
         console.print(f"[bold red]Cannot read the recording:[/bold red] {e}", highlight=False)
         raise typer.Exit(2)
+
+
+def _from_recording(traj: Path, euroc: Path) -> Path:
+    """The trajectory from the recording's first frame on. The export puts the frames the
+    app kept from before the record button first (preroll/), so that the odometry starts
+    the recording with a map; path, start-to-end distance and errors refer to the
+    recording alone. Returns `traj` itself when nothing came before."""
+    info_file = euroc / "export_info.json"
+    info = json.loads(info_file.read_text()) if info_file.is_file() else {}
+    if not info.get("preroll_frames"):
+        return traj
+    start = int(info["recording_from_ns"])
+    kept = []
+    for line in traj.read_text().splitlines():
+        cells = line.split()
+        if not cells or line.startswith("#"):
+            kept.append(line)
+            continue
+        t = float(cells[0])
+        t_ns = t if t > 1e11 else t * 1e9  # ORB-SLAM3 writes ns, TUM files seconds
+        if t_ns >= start - 1000:
+            kept.append(line)
+    out = traj.with_name(traj.stem + "_recording" + traj.suffix)
+    out.write_text("\n".join(kept) + "\n")
+    return out
 
 
 def _bar(label: str):
@@ -244,8 +269,16 @@ def run(session: Path = typer.Argument(None, help="Session folder. Without it, e
                                          "overrides metadata and self-calibration."),
         readout_axis: str = typer.Option(None, help="Direction the shutter sweeps: +v (rows "
                                          "top to bottom), -v, +u, -u. Overrides the "
-                                         "estimate.")):
-    """Full pipeline: check, self-calibrate, convert, run ORB-SLAM3, plot.
+                                         "estimate."),
+        engine: str = typer.Option("orbslam3", help="What computes the trajectory: orbslam3 "
+                                   "(in Docker) or own (this project's odometry; needs no "
+                                   "Docker and no setup)."),
+        preroll: bool = typer.Option(False, help="Put what the phone2vio app kept from "
+                                     "before the record button (preroll/) in front of the "
+                                     "recording; results still start with the recording. Off: "
+                                     "on the one recording tried it made the own odometry "
+                                     "worse (docs/OWN_VIO.md).")):
+    """Full pipeline: check, self-calibrate, convert, run the odometry, plot.
 
     Without SESSION: drop recordings (folders or zips, e.g. from AirDrop) into ./inbox and
     run this; everything new in there is processed.
@@ -253,8 +286,11 @@ def run(session: Path = typer.Argument(None, help="Session folder. Without it, e
     if readout_axis is not None and readout_axis not in ("+v", "-v", "+u", "-u"):
         console.print("[bold red]--readout-axis must be +v, -v, +u or -u.[/bold red]")
         raise typer.Exit(2)
+    if engine not in ("orbslam3", "own"):
+        console.print("[bold red]--engine must be orbslam3 or own.[/bold red]")
+        raise typer.Exit(2)
     extra = {"features": _features(on, off, odometry, imu_noise_from_static),
-             "readout": (readout_ms, readout_axis)}
+             "readout": (readout_ms, readout_axis), "engine": engine, "preroll": preroll}
     if session is not None:
         _run_one(session, out, mono, no_selfcalib, calibration, min_side, force, no_open, **extra)
         return
@@ -363,7 +399,8 @@ def _print_result(summary: dict, metric: bool) -> None:
 def _run_one(session: Path, out: Path | None, mono: bool, no_selfcalib: bool,
              calibration: Path | None, min_side: int, force: bool, no_open: bool,
              features: dict[str, bool] | None = None,
-             readout: tuple[float | None, str | None] = (None, None)) -> None:
+             readout: tuple[float | None, str | None] = (None, None),
+             engine: str = "orbslam3", preroll: bool = False) -> None:
     from .configs.orbslam3 import write_orbslam3_yaml
     from .evaluate import evaluate
     from .export.euroc import export_euroc
@@ -374,7 +411,7 @@ def _run_one(session: Path, out: Path | None, mono: bool, no_selfcalib: bool,
     odometry = not f["loop_closure"]
     timing: dict[str, float] = {}
     t_start = time.time()
-    rec = _load(session)
+    rec = _load(session, preroll=preroll)
     out = out or Path("runs") / rec.root.name
     out.mkdir(parents=True, exist_ok=True)
     (out / "features.json").write_text(json.dumps(f, indent=2))
@@ -389,12 +426,12 @@ def _run_one(session: Path, out: Path | None, mono: bool, no_selfcalib: bool,
     if worst == chk.ERROR and not force:
         console.print("Fix the problems above, or rerun with --force to try anyway.")
         raise typer.Exit(1)
-    if not docker_running():
+    if engine != "own" and not docker_running():
         console.print("[bold red]Docker is not running.[/bold red] Start Docker Desktop (Linux: "
                       "`sudo systemctl start docker`), wait until it is ready, and run this "
                       "again.")
         raise typer.Exit(1)
-    if not image_available():
+    if engine != "own" and not image_available():
         console.print("[bold red]The ORB-SLAM3 image is not built.[/bold red] Run "
                       "`phone2vio setup` first (`phone2vio doctor` checks everything).")
         raise typer.Exit(1)
@@ -444,69 +481,108 @@ def _run_one(session: Path, out: Path | None, mono: bool, no_selfcalib: bool,
         console.print(f"  rolling shutter corrected: readout {exp['rs_readout_s'] * 1e3:.1f} ms "
                       f"along {exp['rs_readout_axis']}, median largest shift "
                       f"{exp['rs_max_shift_px_median']:.1f} px per frame", highlight=False)
+    if exp.get("preroll_frames"):
+        console.print(f"  {exp['preroll_frames']} frames from before the record button go first "
+                      "(the results start with the recording)", highlight=False)
     console.print(f"  {exp['frames']} frames at {exp['fps']:.1f} fps, "
                   f"{calib_x.camera.width}x{calib_x.camera.height}, {exp['imu_samples']} IMU "
                   f"samples -> {out / 'euroc'}", highlight=False)
     write_orbslam3_yaml(calib_x, exp["fps"], out / "orbslam3.yaml", loop_closing=not odometry)
     timing["convert"] = time.time() - t0
 
-    console.rule("4/5  ORB-SLAM3")
-    modes = [False] if mono else [True, False]
-    result = None
-    for inertial in modes:
-        label = "monocular-inertial" if inertial else "monocular"
+    own = None
+    if engine == "own":
+        console.rule("4/5  Own visual-inertial odometry")
+        from .vio.pipeline import run_euroc, write_orbslam_style
         t0 = time.time()
-        with console.status(f"Running ORB-SLAM3 ({label}) on {exp['frames']} frames..."):
-            result = run_orbslam3(out / "euroc", out / "orbslam3.yaml", out, inertial=inertial)
-        timing[f"orbslam3_{'inertial' if inertial else 'mono'}"] = time.time() - t0
-        if result.ok:
-            console.print(f"[green]\\[ ok ][/green] {label}: {result.n_poses} poses "
-                          f"({result.coverage * 100:.0f} % of frames) in {result.seconds:.0f} s",
+        with console.status(f"Tracking and odometry on {exp['frames']} frames..."):
+            own = run_euroc(out / "euroc")
+        timing["own_vio"] = time.time() - t0
+        timing["total"] = time.time() - t_start
+        (out / "timing.json").write_text(json.dumps(timing, indent=2))
+        if own.valid.sum() < 10:
+            console.print("[bold red]No trajectory:[/bold red] the odometry never found a map. "
+                          "See docs/RECORDING.md for how to record.")
+            raise typer.Exit(1)
+        traj, metric = out / "f_own.txt", True
+        write_orbslam_style(own, traj)
+        maps = int(own.vo.segment.max() + 1)
+        console.print(f"[green]\\[ ok ][/green] {int(own.valid.sum())} poses "
+                      f"({100 * own.valid.mean():.0f} % of frames, "
+                      f"{100 * own.from_vision.mean():.0f} % located by the camera) in "
+                      f"{timing['own_vio']:.0f} s; metres from the {own.metres_from}",
+                      highlight=False)
+        if maps > 1:
+            console.print(f"[yellow]\\[WARN][/yellow] the map was lost {maps - 1} time(s); the "
+                          "pieces are joined by the inertial sensors, which is less accurate",
                           highlight=False)
-            break
-        console.print(f"[bold red]\\[FAIL][/bold red] {label}", highlight=False)
-        for p in result.problems:
-            console.print(f"       [dim]-> {p}[/dim]", highlight=False)
-        console.print(f"       [dim]-> log: {result.log}[/dim]", highlight=False)
-        if inertial and len(modes) > 1:
-            console.print("  Falling back to monocular (no metric scale).")
+    else:
+        console.rule("4/5  ORB-SLAM3")
+        modes = [False] if mono else [True, False]
+        result = None
+        for inertial in modes:
+            label = "monocular-inertial" if inertial else "monocular"
+            t0 = time.time()
+            with console.status(f"Running ORB-SLAM3 ({label}) on {exp['frames']} frames..."):
+                result = run_orbslam3(out / "euroc", out / "orbslam3.yaml", out, inertial=inertial)
+            timing[f"orbslam3_{'inertial' if inertial else 'mono'}"] = time.time() - t0
+            if result.ok:
+                console.print(f"[green]\\[ ok ][/green] {label}: {result.n_poses} poses "
+                              f"({result.coverage * 100:.0f} % of frames) in {result.seconds:.0f} s",
+                              highlight=False)
+                break
+            console.print(f"[bold red]\\[FAIL][/bold red] {label}", highlight=False)
+            for p in result.problems:
+                console.print(f"       [dim]-> {p}[/dim]", highlight=False)
+            console.print(f"       [dim]-> log: {result.log}[/dim]", highlight=False)
+            if inertial and len(modes) > 1:
+                console.print("  Falling back to monocular (no metric scale).")
 
-    timing["total"] = time.time() - t_start
-    (out / "timing.json").write_text(json.dumps(timing, indent=2))
-    if result is None or result.trajectory is None:
-        console.print("[bold red]No trajectory.[/bold red] See the hints above and "
-                      "docs/RECORDING.md for how to record.")
-        raise typer.Exit(1)
+        timing["total"] = time.time() - t_start
+        (out / "timing.json").write_text(json.dumps(timing, indent=2))
+        if result is None or result.trajectory is None:
+            console.print("[bold red]No trajectory.[/bold red] See the hints above and "
+                          "docs/RECORDING.md for how to record.")
+            raise typer.Exit(1)
 
     console.rule("5/5  Result")
     ref = out / "euroc" / "reference_tum.txt"
-    traj, metric = result.trajectory, result.trajectory.name.startswith("f_inertial")
-    if not metric and f["mono_scale"]:
-        from .monoscale import estimate_scale, write_scaled
-        est = estimate_scale(traj, out / "euroc", calib_x.R_imu_cam)
-        if est is None:
-            console.print("  metric scale: too little tracked motion to estimate it from the "
-                          "accelerometer", highlight=False)
-        else:
-            console.print(f"  metric scale from the accelerometer (loosely coupled): "
-                          f"{est.scale:.3f} m per unit (halves {est.scale_halves[0]:.3f} / "
-                          f"{est.scale_halves[1]:.3f}, gravity {est.gravity_free_norm:.2f} m/s^2)",
-                          highlight=False)
-            if est.trustworthy:
-                traj = out / "f_mono_metric.txt"
-                write_scaled(result.trajectory, traj, est.scale)
-                metric = True
+    if own is None:
+        traj, metric = result.trajectory, result.trajectory.name.startswith("f_inertial")
+        if not metric and f["mono_scale"]:
+            from .monoscale import estimate_scale, write_scaled
+            est = estimate_scale(traj, out / "euroc", calib_x.R_imu_cam)
+            if est is None:
+                console.print("  metric scale: too little tracked motion to estimate it from the "
+                              "accelerometer", highlight=False)
             else:
-                console.print(f"  [yellow]\\[WARN][/yellow] not used: {est.reason}",
+                console.print(f"  metric scale from the accelerometer (loosely coupled): "
+                              f"{est.scale:.3f} m per unit (halves {est.scale_halves[0]:.3f} / "
+                              f"{est.scale_halves[1]:.3f}, gravity {est.gravity_free_norm:.2f} m/s^2)",
                               highlight=False)
+                if est.trustworthy:
+                    traj = out / "f_mono_metric.txt"
+                    write_scaled(result.trajectory, traj, est.scale)
+                    metric = True
+                else:
+                    console.print(f"  [yellow]\\[WARN][/yellow] not used: {est.reason}",
+                                  highlight=False)
+    traj = _from_recording(traj, out / "euroc")
     summary = evaluate(traj, out, ref if ref.is_file() else None,
                        title=f"{rec.root.name} ({rec.source})", euroc=out / "euroc",
-                       loop_closing=not odometry)
+                       loop_closing=False if own is not None else not odometry)
     _print_result(summary, metric)
+    from .applog import camera_summary, hint_summary
+    for line in hint_summary(rec.root) + camera_summary(rec.root):
+        console.print(f"  {line}", highlight=False)
     from .viewer import build_viewer
     viewer = build_viewer(out, traj, out / "euroc", ref if ref.is_file() else None,
                           title=f"{rec.root.name} ({rec.source})", vm=vm, td_s=calib.td_s,
-                          metric=metric)
+                          metric=metric, cloud=own.cloud if own is not None else None)
+    if own is not None and own.cloud is not None:
+        from .vio.pipeline import write_ply
+        write_ply(own.cloud, out / "map.ply")
+        console.print(f"  map: {out / 'map.ply'} ({len(own.cloud.xyz)} points)", highlight=False)
     console.print(f"  viewer: {viewer}", highlight=False)
     console.print(f"  plot: {out / 'trajectory.png'}\n  total time {timing['total']:.0f} s",
                   highlight=False)
@@ -561,7 +637,7 @@ def repeat(run_dir: Path = typer.Argument(..., help="Output folder of an earlier
             r = run_orbslam3(euroc, base / "orbslam3.yaml", out, inertial=not mono)
         row = {"run": k, "ok": r.ok, "coverage": r.coverage, "seconds": r.seconds}
         if r.trajectory is not None:
-            row.update(evaluate(r.trajectory, out, ref if ref.is_file() else None,
+            row.update(evaluate(_from_recording(r.trajectory, euroc), out, ref if ref.is_file() else None,
                                 euroc=euroc if k == 1 else None, loop_closing=not odometry))
         rows.append(row)
         console.print(f"  run {k}: " + ("ok" if r.ok else "[red]failed[/red]")
@@ -723,7 +799,9 @@ def receive(dest: Path = typer.Option(Path("inbox"), help="Where received record
           port: int = typer.Option(8000, help="Port of the upload page."),
           https_port: int = typer.Option(8443, help="Port of the in-browser recorder."),
           no_open: bool = typer.Option(False, help="Do not open the plot when a run ends."),
-          once: bool = typer.Option(False, help="Exit after the first recording.")):
+          once: bool = typer.Option(False, help="Exit after the first recording."),
+          engine: str = typer.Option("orbslam3", help="orbslam3 (in Docker) or own (no "
+                                     "Docker, no setup).")):
     """Show a QR code; the phone uploads a recording (or records in its browser) and it runs."""
     import queue
 
@@ -739,7 +817,9 @@ def receive(dest: Path = typer.Option(Path("inbox"), help="Where received record
     except RuntimeError as e:
         console.print(f"[bold red]{e}[/bold red]", highlight=False)
         raise typer.Exit(1)
-    if not docker_running():
+    if engine == "own":
+        pass  # needs neither Docker nor the image
+    elif not docker_running():
         problems.append("Docker is not running; recordings will be received but cannot run. "
                         "Start Docker Desktop.")
     elif not image_available():
@@ -764,7 +844,7 @@ def receive(dest: Path = typer.Option(Path("inbox"), help="Where received record
         console.rule(f"New recording ({job.origin}): {job.path}")
         hub.set_status(job.session_id, "processing", "Processing on the laptop...")
         try:
-            _run_one(job.path, out, False, False, None, 480, False, no_open)
+            _run_one(job.path, out, False, False, None, 480, False, no_open, engine=engine)
             ok, why = True, ""
         except typer.Exit as e:
             ok, why = e.exit_code in (0, None), "see the laptop for the reason"
@@ -782,7 +862,9 @@ def receive(dest: Path = typer.Option(Path("inbox"), help="Where received record
                           f"{sm.get('start_end_distance', float('nan')):.2f}")
                 if "ate_rmse_se3" in sm:
                     detail += f"\nATE vs. phone tracker {sm['ate_rmse_se3']:.3f} m"
-            hub.set_status(job.session_id, "done", "Done.", detail, image=plot)
+            page = out / "viewer.html"
+            hub.set_status(job.session_id, "done", "Done.", detail, image=plot,
+                           viewer=page if page.is_file() else None)
         else:
             hub.set_status(job.session_id, "failed", "The run failed.", why)
         console.rule("Waiting for the next recording")

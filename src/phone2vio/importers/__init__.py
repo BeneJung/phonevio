@@ -14,7 +14,7 @@ class UnknownFormatError(Exception):
     pass
 
 
-def load_recording(root: Path) -> Recording:
+def load_recording(root: Path, preroll: bool = False) -> Recording:
     """Detect the recording app from the folder contents and load the session."""
     root = Path(root).expanduser()
     if not root.is_dir():
@@ -24,7 +24,7 @@ def load_recording(root: Path) -> Recording:
     if looks_like_mars(root):
         return load_mars(root)
     if looks_like_stray(root):
-        return load_stray(root)
+        return load_stray(root, preroll=preroll)
     if looks_like_advio(root):
         return load_advio(root)
     if looks_like_sai(root):

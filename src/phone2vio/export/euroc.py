@@ -30,9 +30,12 @@ def export_euroc(rec: Recording, info: VideoInfo, calib: Calibration, out: Path,
     for old in cam_dir.glob("*.png"):
         old.unlink()
 
-    # IMU: strictly increasing timestamps only.
-    order = np.argsort(rec.imu_t_ns, kind="stable")
-    t_imu, gyro, accel = rec.imu_t_ns[order], rec.gyro[order], rec.accel[order]
+    # IMU: strictly increasing timestamps only. With the pieces from before the recording.
+    all_t = np.concatenate([p["imu_t_ns"] for p in rec.preroll] + [rec.imu_t_ns])
+    all_g = np.concatenate([p["gyro"] for p in rec.preroll] + [rec.gyro])
+    all_a = np.concatenate([p["accel"] for p in rec.preroll] + [rec.accel])
+    order = np.argsort(all_t, kind="stable")
+    t_imu, gyro, accel = all_t[order], all_g[order], all_a[order]
     keep = np.r_[True, np.diff(t_imu) > 0]
     t_imu, gyro, accel = t_imu[keep], gyro[keep], accel[keep]
 
@@ -57,24 +60,46 @@ def export_euroc(rec: Recording, info: VideoInfo, calib: Calibration, out: Path,
             cam, calib.readout_s, calib.readout_axis, (t_imu - t_imu[0]) * 1e-9, gyro,
             np.array(calib.R_imu_cam), np.array(calib.gyro_bias), k1=k[0], k2=k[1])
     stamps: list[int] = []
-    for idx, img in iter_frames(rec.video, stride=stride, stop=n):
-        if progress is not None:
-            progress(idx, n)
-        if not usable[idx]:
-            continue
-        if scale < 1.0:
+
+    def write(img, ts: int) -> bool:
+        if img.shape[1] != cam.width or img.shape[0] != cam.height:
             img = cv2.resize(img, (cam.width, cam.height), interpolation=cv2.INTER_AREA)
-        ts = int(t_cam[idx])
         if corrector is not None:
             t_c = (ts - t_imu[0]) * 1e-9
             if not corrector.covered(t_c):
-                continue
+                return False
             if len(stamps) % 30 == 0:
                 shifts.append(corrector.max_shift_px(t_c))
             img = corrector.correct(img, t_c)
         cv2.imwrite(str(cam_dir / f"{ts}.png"), img, [cv2.IMWRITE_PNG_COMPRESSION, 1])
         stamps.append(ts)
-    if len(stamps) < 30:
+        return True
+
+    # The pieces from before the recording first, chosen by time (their frames are not
+    # evenly spaced where the phone dropped some), none closer than that to the recording.
+    td_ns = int(round(calib.td_s * 1e9))
+    spacing = int(0.8e9 / max_fps)
+    first_rec = t_cam[np.argmax(usable)] if usable.any() else t_cam[0]
+    last = None
+    for piece in rec.preroll:
+        pt = piece["frame_t_ns"] + td_ns
+        for idx, img in iter_frames(piece["video"], stop=len(pt)):
+            ts = int(pt[idx])
+            if (last is not None and ts - last < spacing) or ts > first_rec - spacing:
+                continue
+            if not (t_imu[0] + 5_000_000 < ts < t_imu[-1] - 5_000_000):
+                continue
+            if write(img, ts):
+                last = ts
+    n_preroll = len(stamps)
+
+    for idx, img in iter_frames(rec.video, stride=stride, stop=n):
+        if progress is not None:
+            progress(idx, n)
+        if not usable[idx]:
+            continue
+        write(img, int(t_cam[idx]))
+    if len(stamps) - n_preroll < 30:
         raise RuntimeError(f"Only {len(stamps)} frames could be exported (no IMU coverage?).")
 
     with open(out / "mav0" / "cam0" / "data.csv", "w") as fh:
@@ -99,6 +124,8 @@ def export_euroc(rec: Recording, info: VideoInfo, calib: Calibration, out: Path,
     (out / "export_info.json").write_text(json.dumps({
         "source": rec.source, "session": str(rec.root), "frames": len(stamps),
         "frame_stride": stride, "fps": fps / stride, "image_scale": scale,
+        "preroll_frames": n_preroll,
+        "recording_from_ns": int(stamps[n_preroll]),
         "td_applied_s": calib.td_s, "imu_samples": len(t_imu),
         "rs_corrected": corrector is not None,
         "rs_readout_s": calib.readout_s if corrector is not None else None,

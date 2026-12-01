@@ -32,7 +32,31 @@ def _read_dict_csv(path: Path) -> dict[str, np.ndarray]:
     return {h: np.array(c, dtype=np.float64) for h, c in zip(header, cols)}
 
 
-def load_stray(root: Path) -> Recording:
+def _load_preroll(root: Path, first_frame_s: float, accel_factor: float) -> list[dict]:
+    """The pieces the phone2vio app kept from before the record button (preroll/000, ...):
+    each like a small recording (rgb.mp4, odometry.csv, imu.csv) with a smaller video."""
+    pieces = []
+    folder = root / "preroll"
+    if not folder.is_dir():
+        return pieces
+    for piece in sorted(p for p in folder.iterdir() if p.is_dir()):
+        if not all((piece / n).is_file() for n in ("rgb.mp4", "odometry.csv", "imu.csv")):
+            continue
+        odo, imu = _read_dict_csv(piece / "odometry.csv"), _read_dict_csv(piece / "imu.csv")
+        t = odo.get("timestamp", np.array([]))
+        if len(t) == 0 or t[0] >= first_frame_s or len(imu.get("timestamp", ())) == 0:
+            continue
+        pieces.append({
+            "video": piece / "rgb.mp4",
+            "frame_t_ns": np.round(t * 1e9).astype(np.int64),
+            "imu_t_ns": np.round(imu["timestamp"] * 1e9).astype(np.int64),
+            "gyro": np.stack([imu["alpha_x"], imu["alpha_y"], imu["alpha_z"]], axis=1),
+            "accel": accel_factor * np.stack([imu["a_x"], imu["a_y"], imu["a_z"]], axis=1),
+        })
+    return pieces
+
+
+def load_stray(root: Path, preroll: bool = False) -> Recording:
     root = Path(root)
     odo = _read_dict_csv(root / "odometry.csv")
     imu = _read_dict_csv(root / "imu.csv")
@@ -99,4 +123,11 @@ def load_stray(root: Path) -> Recording:
                          f"{dev.get('video_height')} at {dev.get('video_fps')} fps, autofocus "
                          f"{'on' if dev.get('autofocus') else 'off'}")
     rec.notes.append("Stray Scanner: ARKit poses available as reference trajectory")
+    if preroll:
+        rec.preroll = _load_preroll(root, float(odo["timestamp"][0]),
+                                    -9.80665 if 0.5 < mag < 2.0 else 1.0)
+        if rec.preroll:
+            span = (rec.frame_t_ns[0] - rec.preroll[0]["frame_t_ns"][0]) * 1e-9
+            rec.notes.append(f"{len(rec.preroll)} piece(s) from before the record button "
+                             f"({span:.1f} s) go in first; results start with the recording")
     return rec

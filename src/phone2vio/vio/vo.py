@@ -105,6 +105,7 @@ class VOResult:
     segment: np.ndarray  # (N,) map segment of each frame (-1 before the first map)
     keyframes: list[int]
     points: np.ndarray  # (M, 3) final map
+    point_ids: np.ndarray = field(default_factory=lambda: np.zeros(0, int))  # their tracks
     metric_from: int = -1  # frame at which the accelerometer was switched on (-1: never)
     v: np.ndarray | None = None  # (N, 3) velocity of keyframes [m/s] once metric
     gravity: np.ndarray | None = None  # world frame, last estimate
@@ -517,6 +518,7 @@ class VisualOdometry:
         pts = np.array(list(self.X.values())).reshape(-1, 3)
         return VOResult(t=self.seq.t[:n].copy(), R=self.R, p=self.p, posed=self.posed,
                         segment=self.segment, keyframes=self.kfs, points=pts, log=self.log,
+                        point_ids=np.array(list(self.X.keys()), int),
                         metric_from=self.metric_from, v=self.v,
                         gravity=self.g if self.metric else None,
                         accel_bias=self.ba if self.metric else None)
