@@ -1,0 +1,10 @@
+base
+fps=15
+triParallax=1
+triParallax=3
+minDistance=5
+minDistance=10
+fps=15 minDistance=5
+fps=15 triParallax=1
+quality=0.003
+odometryEvery=2

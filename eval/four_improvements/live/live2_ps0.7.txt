@@ -1,0 +1,21 @@
+== live2_ps0.7: 40 runs
+  advio-15      metric  11.9 +-  1.9 cm (  9.1 to  14.8) | scale  +3.3 +-  0.5 % | scale freed  10.6 cm | maps 2.0 | by vision 100.0 % | 5 seeds
+  9559250e9a    metric   8.6 +-  1.2 cm (  7.5 to  10.7) | scale  +7.3 +-  1.4 % | scale freed   7.3 cm | maps 4.0 | by vision  93.8 % | 5 seeds
+  76f5cdbb01    metric  11.1 +-  1.2 cm (  9.4 to  13.0) | scale +12.0 +-  1.7 % | scale freed   8.6 cm | maps 3.8 | by vision  95.5 % | 5 seeds
+  iphone-lego1  metric   1.7 +-  0.1 cm (  1.6 to   2.0) | scale  +1.8 +-  0.3 % | scale freed   1.7 cm | maps 1.0 | by vision 100.0 % | 5 seeds
+  iphone-lego2  metric   1.7 +-  0.2 cm (  1.4 to   2.0) | scale  +0.8 +-  0.4 % | scale freed   1.7 cm | maps 1.0 | by vision 100.0 % | 5 seeds
+  iphone-lego3  metric   1.6 +-  0.2 cm (  1.4 to   1.8) | scale  -0.2 +-  0.5 % | scale freed   1.6 cm | maps 1.0 | by vision 100.0 % | 5 seeds
+  iphone-pots1  metric   1.2 +-  0.0 cm (  1.2 to   1.3) | scale  +0.3 +-  0.2 % | scale freed   1.2 cm | maps 1.0 | by vision 100.0 % | 5 seeds
+  iphone-pots2  metric   2.0 +-  0.3 cm (  1.5 to   2.3) | scale  -1.2 +-  0.3 % | scale freed   2.0 cm | maps 1.0 | by vision 100.0 % | 5 seeds
+  mean over recordings: 5.0 cm; mean of the worst seed: 6.0 cm
+  odometry time per recording: mean 0.6 s, longest 1.6 s
+  shown live (scale as known when each frame came in), mean over seeds:
+    advio-15       14.5 cm | first scale after  6.1 s | live scale against the final one: median  4.0 %, largest  17.7 %
+    9559250e9a     50.5 cm | first scale after  6.0 s | live scale against the final one: median 14.2 %, largest  16.1 %
+    76f5cdbb01     96.7 cm | first scale after  6.0 s | live scale against the final one: median  3.2 %, largest  10.9 %
+    iphone-lego1    1.8 cm | first scale after  6.0 s | live scale against the final one: median  1.6 %, largest   4.0 %
+    iphone-lego2    2.6 cm | first scale after  6.0 s | live scale against the final one: median  3.2 %, largest   9.9 %
+    iphone-lego3    1.6 cm | first scale after  6.0 s | live scale against the final one: median  1.5 %, largest   3.5 %
+    iphone-pots1    1.3 cm | first scale after  6.0 s | live scale against the final one: median  1.1 %, largest   3.0 %
+    iphone-pots2    2.0 cm | first scale after  6.0 s | live scale against the final one: median  2.4 %, largest   8.7 %
+    mean over recordings: 21.4 cm

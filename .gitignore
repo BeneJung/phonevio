@@ -10,4 +10,6 @@ dist/
 *.bag
 .DS_Store
 /inbox/
-/eval/
+/eval/*
+!/eval/four_improvements/
+!/eval/settings_search/

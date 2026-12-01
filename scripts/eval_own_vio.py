@@ -2,9 +2,13 @@
 
     uv run python scripts/eval_own_vio.py LABEL [--seeds 5] [--jobs 5] [--out eval/]
         [--runs runs/advio-15 runs/9559250e9a ...] [--set key=value ...] [--frontend key=value ...]
+        [--tracks-dir DIR]
 
     --set       VOConfig fields, e.g. --set inertial=0 metric_min_s=6
     --frontend  FrontendConfig fields, e.g. --frontend gain_sigma=0
+    --tracks-dir  take the tracks from DIR/<run name>.csv (frame,id,x,y) instead of the
+                front end here, e.g. those of the phone's tracker (the app's
+                scripts/track_dump)
 
 Every run directory needs euroc/ (written by `phone2vio run`). The reference is
 euroc/reference_tum.txt (the phone's own tracker or ground truth) or, without it,
@@ -73,8 +77,9 @@ def _ate(t, p, ref, with_scale):
     return float(np.sqrt(np.mean(err**2))), float(s)
 
 
-def one(run: Path, seed: int, vo_kw: dict, fe_kw: dict, out: Path) -> None:
-    from phone2vio.vio.frontend import FrontendConfig, load_euroc, run_frontend
+def one(run: Path, seed: int, vo_kw: dict, fe_kw: dict, out: Path,
+        tracks_dir: Path | None = None) -> None:
+    from phone2vio.vio.frontend import FrontendConfig, FrontendResult, load_euroc, run_frontend
     from phone2vio.vio.pipeline import run_own_vio
     from phone2vio.vio.vo import VOConfig
 
@@ -85,7 +90,14 @@ def one(run: Path, seed: int, vo_kw: dict, fe_kw: dict, out: Path) -> None:
     tag = "-".join(f"{k}{v}" for k, v in sorted(fe_kw.items())) or "default"
     cache = out.parent / "tracks" / f"{run.name}_{tag}.pkl"
     cache.parent.mkdir(parents=True, exist_ok=True)
-    if cache.is_file():
+    if tracks_dir is not None:
+        rows = np.loadtxt(tracks_dir / f"{run.name}.csv", delimiter=",", skiprows=1, ndmin=2)
+        by_id: dict[int, list[tuple[int, float, float]]] = {}
+        for k, i, x, y in rows:
+            by_id.setdefault(int(i), []).append((int(k), float(x), float(y)))
+        tracks = FrontendResult(stats=[], track_lengths=[len(v) for v in by_id.values()],
+                                tracks=by_id)
+    elif cache.is_file():
         tracks = pickle.loads(cache.read_bytes())
     else:
         tracks = run_frontend(seq, FrontendConfig(**fe_kw), keep_tracks=True)
@@ -137,6 +149,7 @@ def main() -> None:
                     default=[Path("runs") / n for n in DEFAULT_RUNS])
     ap.add_argument("--set", nargs="*", default=[], dest="vo")
     ap.add_argument("--frontend", nargs="*", default=[])
+    ap.add_argument("--tracks-dir", type=Path)
     ap.add_argument("--one", nargs=2, metavar=("RUN", "SEED"), help=argparse.SUPPRESS)
     a = ap.parse_args()
     from phone2vio.vio.frontend import FrontendConfig
@@ -147,7 +160,7 @@ def main() -> None:
     out = a.out / a.label
     out.mkdir(parents=True, exist_ok=True)
     if a.one:
-        one(Path(a.one[0]), int(a.one[1]), vo_kw, fe_kw, out)
+        one(Path(a.one[0]), int(a.one[1]), vo_kw, fe_kw, out, a.tracks_dir)
         return
     # One process per run and one thread per process: a pool hangs when a worker dies, and
     # several processes with a full set of BLAS threads each slow one another down.
@@ -160,6 +173,8 @@ def main() -> None:
         base += ["--set", *a.vo]
     if a.frontend:
         base += ["--frontend", *a.frontend]
+    if a.tracks_dir:
+        base += ["--tracks-dir", str(a.tracks_dir)]
     while todo or running:
         running = [p for p in running if p.poll() is None]
         while todo and len(running) < a.jobs:
