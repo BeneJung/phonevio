@@ -77,7 +77,7 @@ Kept current: an item is struck from here when it is solved, with the section th
 19. `inertial=1` changed nothing in `final_check`, not followed up. `pathSide` and `pathSideWeak` (the balanced size fit, and the same only where few points fit) are in the code and off: the number of fitting points does not tell dark from bright.
 20. More recordings, with a marked start and end: seven cannot show a third candidate setting beyond chance, and without a measure of truth neither loop closing nor the size can be judged except against ARKit.
 
-**Waiting for a decision:** which engine is the result of the project; commits in `code` and `app`, a repository for `orbslam3-ios`; the repository links in the README; nothing goes to GitHub before that.
+**Decided on 1 Dec:** everything is committed; three repositories: `phone2vio` (this one), `phone2vio-ios` (the app, its own repository with Stray Scanner's history, no longer a GitHub fork; the fork `scanner` stays only for the pull request to StrayRobots) and `orbslam3-ios`. **Waiting for a decision:** which engine is the result of the project.
 
 ## Test set
 
@@ -1677,7 +1677,7 @@ shared by both passes; the full pass gives the same path as before on the split 
 recording (difference 0.000 cm).
 
 **Licence text in the app.** The info page said MIT and linked to Stray Robots. It now
-says the app is under the GPLv3, links to its source (github.com/BeneJung/scanner), to the
+says the app is under the GPLv3, links to its source (github.com/BeneJung/scanner; since 1 Dec github.com/BeneJung/phone2vio-ios), to the
 licence text, Stray Scanner (MIT) and ORB-SLAM3 (GPLv3, with DBoW2 and g2o under BSD).
 Open for the App Store: the source behind the link must be the source of the version
 published, including what builds the ORB-SLAM3 framework (orbslam3-ios/, which is in no

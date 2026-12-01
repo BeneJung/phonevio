@@ -122,8 +122,8 @@ You need a Mac with Xcode 16 or later (built here with Xcode 27.2) and CMake
 
 ```bash
 mkdir phone2vio-app && cd phone2vio-app
-git clone <orbslam3-ios-repo-url> orbslam3-ios
-git clone <app-repo-url> app/scanner
+git clone https://github.com/BeneJung/orbslam3-ios.git orbslam3-ios
+git clone https://github.com/BeneJung/phone2vio-ios.git app/scanner
 orbslam3-ios/scripts/build_all.sh      # ORB-SLAM3 and OpenCV for the phone, about 10 min
 open app/scanner/StrayScanner.xcworkspace
 ```
