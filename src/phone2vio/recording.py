@@ -53,6 +53,12 @@ class Recording:
     # Problems found during import that `checks` should surface.
     import_warnings: list[str] = field(default_factory=list)
 
+    # What the app kept from before the record button (phone2vio app, preroll/): pieces,
+    # oldest first, each a dict with video (Path, smaller than the recording's), frame_t_ns,
+    # imu_t_ns, gyro, accel as above. The export puts their frames before the recording's,
+    # so that the odometry starts it with a map; results are cut at the recording's start.
+    preroll: list[dict] = field(default_factory=list)
+
     @property
     def n_frames(self) -> int:
         return int(self.frame_t_ns.shape[0])

@@ -52,7 +52,7 @@ def intrinsics_from_metadata(rec: Recording, info: VideoInfo) -> Pinhole:
     cy = rec.median_or_none("cy") if rec.cy is not None else None
     src = "app metadata"
     # Metadata may refer to another image size (e.g. ARKit full resolution vs. encoded video).
-    iw, ih = rec.intrinsics_size or (None, None)
+    iw, _ = rec.intrinsics_size or (None, None)
     if iw is None and cx is not None and cy is not None:
         ratio = (2 * cx + 1) / w
         if abs(ratio - 1) > 0.05 and abs((2 * cy + 1) / h - ratio) < 0.05 * ratio:

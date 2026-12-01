@@ -10,3 +10,10 @@ dist/
 *.bag
 .DS_Store
 /inbox/
+/eval/*
+!/eval/four_improvements/
+!/eval/settings_search/
+
+# Personal Claude Code files
+CLAUDE.local.md
+.claude/settings.local.json

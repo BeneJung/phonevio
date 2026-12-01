@@ -82,6 +82,7 @@ class Session:
     status: dict = field(default_factory=lambda: {"stage": "receiving",
                                                   "message": "Receiving..."})
     image: Path | None = None
+    viewer: Path | None = None
 
 
 class Hub:
@@ -114,13 +115,13 @@ class Hub:
         return s
 
     def set_status(self, sid: str | None, stage: str, message: str, detail: str = "",
-                   image: Path | None = None) -> None:
+                   image: Path | None = None, viewer: Path | None = None) -> None:
         s = self.sessions.get(sid or "")
         if s is None:
             return
-        s.image = image
+        s.image, s.viewer = image, viewer
         s.status = {"stage": stage, "message": message, "detail": detail,
-                    "image": image is not None}
+                    "image": image is not None, "viewer": viewer is not None}
 
 
 def _safe_extract(archive: Path, dest: Path) -> None:
@@ -192,6 +193,12 @@ class Handler(BaseHTTPRequestHandler):
             s = self._session(q)
             if s and s.image and s.image.is_file():
                 self._send(200, s.image.read_bytes(), "image/png")
+            else:
+                self._error(404, "no result")
+        elif url.path == "/viewer":  # the run's interactive page (path, map, images)
+            s = self._session(q)
+            if s and s.viewer and s.viewer.is_file():
+                self._send(200, s.viewer.read_bytes(), "text/html; charset=utf-8")
             else:
                 self._error(404, "no result")
         else:

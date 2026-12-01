@@ -9,6 +9,23 @@ wrong it says what and how to fix it.
 
 VAMR mini-project 2026, University of Zurich. Status and open work: [docs/PLAN.md](docs/PLAN.md).
 
+## Reproduce it step by step
+
+Three stages; each works without the next. Times are from a MacBook Pro M2 Pro.
+
+| Stage | You need | Time | What you should see at the end |
+|---|---|---|---|
+| 1 The pipeline on a public recording | A Mac or Linux computer, Docker, uv | 25 min the first time (20-25 of them build the ORB-SLAM3 image), 2 min after | A trajectory plot opens; the terminal prints the error against ARKit (6-16 cm) |
+| 2 Your own recording through the pipeline | Stage 1 and an iPhone with the app of stage 3, or a Pro iPhone with Stray Scanner from the App Store | 5 min | `runs/<session>/viewer.html` with your path |
+| 3 Everything on the phone | A Mac with Xcode, an Apple ID (a free one will do), an iPhone on iOS 15 or later, a cable | 30-45 min the first time | The map grows on the screen while you record; a result page with the path in metres afterwards |
+
+1. **Stage 1** is [Quick start](#quick-start) below: five commands, no phone.
+2. **Stage 2** is [Your own recording](#your-own-recording).
+3. **Stage 3** is [The app: everything on the phone](#the-app-everything-on-the-phone).
+
+If a command stops with a message, [When something goes wrong](#when-something-goes-wrong)
+lists the common ones.
+
 ## Quick start
 
 You need [Docker](https://docs.docker.com/get-docker/) (running), [uv](https://docs.astral.sh/uv/)
@@ -28,7 +45,7 @@ uv run phone2vio demo        # downloads a public iPhone recording (55 MB) and r
 
 What `demo` produced on a MacBook Pro M2 Pro (11 Nov 2026): monocular-inertial ORB-SLAM3 on a
 52 s iPhone 6s office walk, 85-100 s from command to plot. Over four runs: 6-16 cm RMSE
-against ARKit on a 17-21 m path, metric scale off by 0.3-10 %, 74-95 % of frames tracked. The
+against ARKit on a 17-21 m path, metric scale off by 0.3-10 %, 70-95 % of frames tracked. The
 spread comes from ORB-SLAM3 being multi-threaded (it initialises at a different moment each
 run); making this repeatable is open work.
 
@@ -52,11 +69,10 @@ alignment).
    |---|---|---|
    | With LiDAR (Pro models) | Stray Scanner (open source, MIT) | [App Store](https://apps.apple.com/us/app/stray-scanner/id1557051662). Also logs ARKit's trajectory, so the result comes with an accuracy figure |
    | Without LiDAR | MARS Logger (open source) | Build [marslogger_ios](https://github.com/OSUPCVLab/marslogger_ios) with Xcode 16+ |
+   | Any, with or without LiDAR | Our app (a fork of Stray Scanner) | Built with Xcode, see [The app](#the-app-everything-on-the-phone). Records without LiDAR, guides while recording, and also computes path and map on the phone |
    | Any, nothing installed | The browser | `uv run phone2vio receive`, experimental, see below |
 
-   Only open-source recording apps are part of this workflow. There is currently no
-   open-source App Store app for iPhones without LiDAR; closing that gap is open work
-   ([docs/PLAN.md](docs/PLAN.md)).
+   Only open-source recording apps are part of this workflow.
 
 2. **Get it into the `inbox/` folder** of this repo. AirDrop the recording to the laptop and
    drag it into `inbox/`. A zip, the session folder, or the loose
@@ -85,13 +101,74 @@ phone's hotspot). The same page can record in the browser with no app at all. Th
 experimental and has not run on a real phone: certificate warning once, motion sensors at
 about 60 Hz, no focus lock, and no camera intrinsics, so the focal length is a guess.
 
+## The app: everything on the phone
+
+The app is a fork of Stray Scanner (MIT). It records video, camera intrinsics and motion
+sensors on any iPhone, without LiDAR and without a calibration step, and computes on the
+phone:
+
+- **While recording:** our own visual-inertial odometry (Swift, no library) draws the path
+  and the map as they grow, and warns before tracking is lost.
+- **After the recording:** the same odometry once more on the stored video at full quality,
+  and ORB-SLAM3 (built for iOS in the separate repository `orbslam3-ios`, GPLv3). Each has
+  its own result page: path in metres, map, distance between start and end.
+- **Export:** path as TUM, EuRoC or KITTI, map as PLY, PCD or XYZ, z up; or the whole
+  recording for `phone2vio run` on the computer.
+
+### Build and install (30-45 min the first time)
+
+You need a Mac with Xcode 16 or later (built here with Xcode 27.2) and CMake
+(`brew install cmake`). The paths must not contain spaces.
+
+```bash
+mkdir phone2vio-app && cd phone2vio-app
+git clone <orbslam3-ios-repo-url> orbslam3-ios
+git clone <app-repo-url> app/scanner
+orbslam3-ios/scripts/build_all.sh      # ORB-SLAM3 and OpenCV for the phone, about 10 min
+open app/scanner/StrayScanner.xcworkspace
+```
+
+The Xcode project looks for `orbslam3-ios/dist` two folders above itself, which is why the
+app goes into `app/scanner`.
+
+In Xcode:
+
+1. Click the project "StrayScanner" in the left column, target "StrayScanner", tab "Signing
+   & Capabilities". Choose your Apple ID under "Team", and change "Bundle Identifier" to
+   something of your own (for example `com.<your name>.phone2vio`).
+2. Connect the iPhone by cable and choose it in the bar at the top. The first time the
+   phone asks to trust the computer; on iOS 16 or later it also needs Developer Mode
+   (Settings > Privacy & Security > Developer Mode, then restart).
+3. Press Run (the triangle). With a free Apple ID the phone refuses to open the app the
+   first time: Settings > General > VPN & Device Management > your Apple ID > Trust. The app
+   then runs for seven days before it must be installed again.
+
+### First recording (3 min)
+
+1. Open the app, tap "Record new session". Hold the phone in landscape.
+2. Press record and move sideways by 30-50 cm, then slowly around the scene. The map
+   appears in the lower left corner after a few seconds; the scale bar appears once the
+   path is in metres (about 6 s). Tap the map to enlarge it.
+3. Come back to where you started and stop. The result page shows the preview at once;
+   the full result and ORB-SLAM3 follow by themselves (each roughly as long as the
+   recording). "Ends 0.12 m from its start" is the drift of that loop.
+4. The arrow at the top exports. "Recording" gives the folder that `phone2vio run` reads
+   (stage 2).
+
+Settings (the gear on the start page): whether the two computations start by themselves,
+loop closing of ORB-SLAM3 (switch it off to measure drift), and, on iPhones with a LiDAR
+scanner, whether its depth is recorded (off by default).
+
+What was measured, on which recordings, and what is still untested on a phone:
+[docs/OWN_VIO.md](docs/OWN_VIO.md).
+
 ## What `run` does
 
 | Step | What happens | Why |
 |---|---|---|
 | 1 Check | Frame count vs. timestamps, dropped frames, IMU rate and gaps, shared clock, accelerometer units and gravity, motion excitation, IMU noise and gyro bias if the phone lay still, autofocus drift, plausibility of the intrinsics (square pixels, principal point, field of view), exposure, motion blur and rolling-shutter skew predicted from the gyro (pixels, with the time spans that are too fast), image noise (low light), texture count and coverage, repetitive texture, blur (measured after smoothing, so that noise does not pass for sharpness) | Most failed VIO runs are bad recordings. Each finding comes with a fix |
 | 2 Image motion + self-calibrate | KLT tracking checks the VO assumptions that need motion: overlap between frames, a static scene, parallax at the start. Then camera-IMU time offset, mounting rotation and gyro bias from gyro vs. image motion (rotation-only or essential-matrix model per frame pair); rolling-shutter readout time when observable | No calibration target needed. ORB-SLAM3 models neither time offset nor rolling shutter, so the offset must be removed beforehand |
-| 3 Convert | EuRoC/ASL folder; image timestamps shifted onto the IMU clock; frames resized | Standard input for ORB-SLAM3 and other systems |
+| 3 Convert | EuRoC/ASL folder; image timestamps shifted onto the IMU clock; frames resized; with `--on rs_correction` every image is warped to a global shutter at its centre row using the gyro | Standard input for ORB-SLAM3 and other systems |
 | 4 ORB-SLAM3 | Monocular-inertial in Docker, headless; falls back to monocular if inertial initialisation fails. `--odometry` switches loop closure off | No ROS, no local build |
 | 5 Result | Path length, start-to-end distance and its share of the path, a check that the first and last image show the same place, plot; ATE against the phone's own tracker or ground truth when the recording has one | |
 
@@ -106,6 +183,24 @@ distance is the odometry drift (visual odometry typically drifts 0.1-2 % of the 
 travelled). ORB-SLAM3 is not deterministic, so for numbers in a report use
 `uv run phone2vio repeat runs/<session> -n 5 --odometry`, which runs it five times and
 writes the median, the range and a boxplot to `runs/<session>/repeat-odometry/`.
+
+**Switching features on and off.** Every optional step has a switch, so each one can be
+measured on its own: `uv run phone2vio features` lists them with their defaults, and
+`uv run phone2vio run <session> --off distortion,readout --on rs_correction` changes only
+those (the set in use is saved as `features.json` in the run folder).
+`uv run phone2vio ablate <session> -n 6` runs the defaults and then each feature switched
+alone, six ORB-SLAM3 runs per variant, and writes a table and a boxplot to
+`runs/<session>/ablation/`. A difference only counts if it is larger than the spread
+between runs of the same variant.
+
+**Rolling-shutter correction** (`--on rs_correction`, off by default until measured). Row
+x of an image is taken at  t_centre + (x - 0.5) * readout; the gyro says how far the camera
+turned in between, and each pixel is rotated back to the centre-row time (rotation only;
+translation during the 20-30 ms readout is neglected). It needs the readout time and its
+direction: from the metadata (Android), from the self-calibration when the recording has
+fast rotations, or given with `--readout-ms 30 --readout-axis +v`. Without them the step
+is skipped with a warning. On a simulated rolling-shutter recording the corrected images
+match the global-shutter images to 0.07 px (median; 8 px before).
 
 ## Supported recordings
 
@@ -166,7 +261,10 @@ Background and sources: [docs/RESEARCH.md](docs/RESEARCH.md).
 
 ## Limitations
 
-- ORB-SLAM3 has no rolling-shutter model. Fast rotation degrades accuracy; record slowly.
+- ORB-SLAM3 has no rolling-shutter model. `rs_correction` removes the rotational part before
+  ORB-SLAM3; translation during readout remains. On ADVIO, the iPhone 15 Pro and the Android
+  sample recordings the readout was not observable (too little fast rotation), so there it
+  must be given by hand.
 - Video stabilisation (electronic: per-frame crop and warp; optical: moving lens) is not
   modelled: the camera model is assumed fixed. Whether Stray Scanner's ARKit video is stabilised
   is untested; the recording guide asks to switch stabilisation off where possible.

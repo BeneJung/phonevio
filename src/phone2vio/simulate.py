@@ -86,9 +86,14 @@ def simulate(out_dir: Path, cfg: SimConfig | None = None) -> dict:
         from .selfcalib.distortion import undistort_normalized
         xd = undistort_normalized(xd, cfg.k1, 0.0)
     rays = np.concatenate([xd, np.ones((len(xd), 1))], axis=1).reshape(H, W, 3)
-    writer = cv2.VideoWriter(str(out_dir / "movie.mp4"), cv2.VideoWriter_fourcc(*"mp4v"),
-                             cfg.fps, (W, H), isColor=False)
-    if not writer.isOpened():
+    # mp4v works with OpenCV's FFmpeg backend (Linux); the macOS wheels of OpenCV 5 only
+    # write mp4 through AVFoundation, which needs avc1 (H.264).
+    for codec in ("mp4v", "avc1"):
+        writer = cv2.VideoWriter(str(out_dir / "movie.mp4"), cv2.VideoWriter_fourcc(*codec),
+                                 cfg.fps, (W, H), isColor=False)
+        if writer.isOpened():
+            break
+    else:
         raise OSError("OpenCV cannot write mp4 on this machine.")
     row_frac = (np.arange(H) + 0.5) / H
     for i in range(n):

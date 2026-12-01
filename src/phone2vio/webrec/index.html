@@ -38,6 +38,7 @@
   <div id="status"></div>
   <div id="problems"></div>
   <div id="detail"></div>
+  <a class="btn" id="view" href="#" style="display:none; margin-top:12px">Open the 3D view</a>
   <img id="result" alt="trajectory">
 </div>
 
@@ -73,6 +74,7 @@ $("send").addEventListener("click", async () => {
   const files = Array.from($("files").files);
   const total = files.reduce((s, f) => s + f.size, 0);
   $("send").disabled = true; $("bar").hidden = false; $("problems").textContent = "";
+  $("view").style.display = "none"; $("result").style.display = "none"; $("detail").textContent = "";
   try {
     const r = await fetch("/start", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ kind: "upload", userAgent: navigator.userAgent }) });
@@ -100,6 +102,7 @@ async function poll(id) {
     $("status").textContent = s.message || s.stage;
     if (s.stage === "done" || s.stage === "failed") {
       $("detail").textContent = s.detail || "";
+      if (s.viewer) { $("view").href = "/viewer?id=" + id; $("view").style.display = "block"; }
       if (s.image) { $("result").src = "/result?id=" + id; $("result").style.display = "block"; }
       $("send").disabled = false;
       return;
