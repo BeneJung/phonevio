@@ -58,9 +58,8 @@ An item is removed here when it is solved.
 
 ## What the grade depends on
 
-13. Decisions by the user: which engine is the result of the project; the commits in `code`
-    and `app`; a repository for `orbslam3-ios`; the repository links in the README. Nothing
-    goes to GitHub before that.
+13. Decision by the user: which engine is the result of the project. (Done on 1 Dec: commits,
+    the repositories `phone2vio-ios` and `orbslam3-ios`, the links in the READMEs.)
 14. The README walk-through against the current build (Titus reproduces from it), and the
     report (from `OWN_VIO.md` and `orbslam3-ios/README.md`).
 

@@ -32,7 +32,7 @@ You need [Docker](https://docs.docker.com/get-docker/) (running), [uv](https://d
 and git. macOS (Apple Silicon or Intel) and Linux; Windows through WSL2 is untested.
 
 ```bash
-git clone <repo-url> phone2vio && cd phone2vio
+git clone https://github.com/BeneJung/phone2vio.git phone2vio && cd phone2vio
 uv sync                      # Python environment, about 30 s
 uv run phone2vio doctor      # checks Docker, memory, disk, tools
 uv run phone2vio setup       # builds the ORB-SLAM3 image, once, 20-25 min on an M2 Pro
@@ -122,8 +122,8 @@ You need a Mac with Xcode 16 or later (built here with Xcode 27.2) and CMake
 
 ```bash
 mkdir phone2vio-app && cd phone2vio-app
-git clone <orbslam3-ios-repo-url> orbslam3-ios
-git clone <app-repo-url> app/scanner
+git clone https://github.com/BeneJung/orbslam3-ios.git orbslam3-ios
+git clone https://github.com/BeneJung/phone2vio-ios.git app/scanner
 orbslam3-ios/scripts/build_all.sh      # ORB-SLAM3 and OpenCV for the phone, about 10 min
 open app/scanner/StrayScanner.xcworkspace
 ```
