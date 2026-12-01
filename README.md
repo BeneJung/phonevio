@@ -32,7 +32,7 @@ You need [Docker](https://docs.docker.com/get-docker/) (running), [uv](https://d
 and git. macOS (Apple Silicon or Intel) and Linux; Windows through WSL2 is untested.
 
 ```bash
-git clone <repo-url> phone2vio && cd phone2vio
+git clone https://github.com/BeneJung/phone2vio.git phone2vio && cd phone2vio
 uv sync                      # Python environment, about 30 s
 uv run phone2vio doctor      # checks Docker, memory, disk, tools
 uv run phone2vio setup       # builds the ORB-SLAM3 image, once, 20-25 min on an M2 Pro
