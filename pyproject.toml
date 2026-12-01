@@ -33,6 +33,8 @@ packages = ["src/phone2vio"]
 
 [tool.ruff]
 line-length = 100
+# One-off analysis scripts kept beside their results; compact on purpose, not part of the package.
+extend-exclude = ["eval", "experiments"]
 
 [tool.ruff.lint]
 # Core rules only (ruff's classic default), so newer ruff versions don't add rules on their own.
