@@ -1,0 +1,64 @@
+name: Pain point
+description: Something in the pipeline was annoying, confusing or broken. Takes 30 seconds.
+title: "[pain] "
+labels: ["pain-point"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Log every obstacle, even small ones. This list is our fix-it backlog and the
+        limitations section of the report.
+  - type: dropdown
+    id: stage
+    attributes:
+      label: Pipeline stage
+      options:
+        - Setup (doctor / setup / Docker)
+        - Recording on the phone
+        - Transfer (AirDrop, inbox, receive, pull)
+        - Import / check
+        - Self-calibration
+        - Conversion (EuRoC export)
+        - ORB-SLAM3 run
+        - Evaluation / plot
+        - Kalibr
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: Exact command
+      placeholder: uv run phone2vio run inbox/2026-11-26-desk
+    validations:
+      required: true
+  - type: textarea
+    id: error
+    attributes:
+      label: Exact error
+      description: Paste the full message or the last lines of the output.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and iOS version
+      placeholder: iPhone 15 Pro, iOS 26.1, Stray Scanner 1.x
+  - type: input
+    id: machine
+    attributes:
+      label: Machine
+      placeholder: MacBook Air M2, macOS 26.1, Docker Desktop 4.x
+  - type: textarea
+    id: workaround
+    attributes:
+      label: Workaround
+      description: What did you do to get past it? Write "none" if you are stuck.
+  - type: input
+    id: time-lost
+    attributes:
+      label: Time lost
+      placeholder: 20 min
+    validations:
+      required: true

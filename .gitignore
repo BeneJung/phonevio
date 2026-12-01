@@ -13,3 +13,7 @@ dist/
 /eval/*
 !/eval/four_improvements/
 !/eval/settings_search/
+
+# Personal Claude Code files
+CLAUDE.local.md
+.claude/settings.local.json
