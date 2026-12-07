@@ -62,8 +62,9 @@ with the section that did it.
     old app's recordings before deleting it. Trademark (TMview) not checked yet.
 11. **App Store or TestFlight**, so that nobody has to build the app:
     - a build signed for TestFlight;
-    - `PrivacyInfo.xcprivacy`;
-    - version 1.0 and the listing;
+    - done 8 Dec: `PrivacyInfo.xcprivacy` (no tracking, no collected data; reasons for UserDefaults,
+      file size, uptime, free disk space) and version 1.0 (1);
+    - Apple Developer Program, the listing (screenshots, description, privacy policy URL, age rating);
     - GPLv3 against the App Store terms (ORB-SLAM3 and so the app are GPLv3;
       `ORBSLAM3_GAPS.md`, "Rules for code taken from ORB-SLAM3"). Decided 8 Dec: the ORB-SLAM3
       authors are asked for an additional permission for app stores (GPLv3 section 7); the Swift
