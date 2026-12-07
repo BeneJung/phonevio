@@ -1,0 +1,16 @@
+A old export (no lens)             metric  10.6 +-  1.7 cm (  8.8 to  13.7) | scale  +1.4 +-  1.2 % | scale freed  10.2 cm | maps 2.0 | 5 seeds
+   per seed: 9.2 11.2 8.8 10.2 13.7
+B new export, lens=0               metric   9.9 +-  0.8 cm (  9.0 to  11.4) | scale  +0.2 +-  1.2 % | scale freed   9.7 cm | maps 2.0 | 5 seeds
+   per seed: 10.1 9.5 9.0 11.4 9.6
+H half of ADVIO's lens             metric   9.7 +-  1.7 cm (  8.2 to  13.0) | scale  -1.3 +-  1.2 % | scale freed   9.4 cm | maps 2.0 | 5 seeds
+   per seed: 9.2 8.6 9.7 8.2 13.0
+C ADVIO's lens (lens=1)            metric  15.4 +-  2.9 cm ( 12.5 to  20.6) | scale  -4.1 +-  0.7 % | scale freed  14.0 cm | maps 2.0 | 5 seeds
+   per seed: 16.4 13.2 14.3 12.5 20.6
+S self-calibration k1 0.106        metric  19.9 +-  2.6 cm ( 15.9 to  22.5) | scale  -5.8 +-  1.6 % | scale freed  17.5 cm | maps 1.8 | 5 seeds
+   per seed: 15.9 21.3 17.6 22.0 22.5
+11040 observations in 276 rotation-only pairs, work size 853x480, f 722 px
+none             k=(+0.0000,+0.0000) median 1.514 px, mean 2.998; outer 30 %: median 1.793
+ADVIO Kalibr     k=(+0.0366,+0.0803) median 1.458 px, mean 2.972; outer 30 %: median 1.656
+self-calib k1    k=(+0.1060,+0.0000) median 1.419 px, mean 2.965; outer 30 %: median 1.608
+negative Kalibr  k=(-0.0366,-0.0803) median 1.598 px, mean 3.049; outer 30 %: median 2.015
+free fit k1,k2: [ 0.1301 -0.0554] median 1.411

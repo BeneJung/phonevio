@@ -1,4 +1,4 @@
-"""Evaluate the odometry of the app (Swift, app/StrayScanner/StrayScanner/Odometry) on the
+"""Evaluate the odometry of the app (Swift, app/PhoneVIO/PhoneVIO/OurVIO) on the
 same recordings and with the same error measure as scripts/eval_own_vio.py.
 
     uv run python scripts/eval_swift_vio.py LABEL --binary PATH/vio_check --tracks-dir DIR
