@@ -39,3 +39,9 @@ Thirty seconds of reading saves most failed runs.
 - Android over USB: `uv run phonevio pull` (USB debugging on), then `uv run phonevio run data/<session>`.
 
 Every problem found in the recording is named together with what to change.
+
+## What a recording holds
+The PhoneVIO app records with ARKit (the default) or with the camera alone (Settings, "Recorded
+with"). Every file of both modes, with its columns, units, clock and the rule that tells the two
+apart, is in [RECORDING_FORMAT.md](RECORDING_FORMAT.md): the reference for writing a recorder or
+an importer in another language.

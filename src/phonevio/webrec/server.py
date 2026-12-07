@@ -297,8 +297,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.hub.set_status(
                     s.id, "failed", "These files are not a complete recording.",
                     "MARS Logger needs gyro_accel.csv, movie_metadata.csv and the video "
-                    "(Android also frame_timestamps.txt). Stray Scanner needs rgb.mp4, "
-                    f"odometry.csv and imu.csv.\nReceived: {names}")
+                    "(Android also frame_timestamps.txt). PhoneVIO / Stray Scanner needs "
+                    "rgb.mp4, odometry.csv and imu.csv (ARKit poses optional).\n"
+                    f"Received: {names}")
                 self._json({"ok": False})
                 return
         self.hub.set_status(s.id, "queued", "Received. Waiting for the pipeline...")

@@ -16,7 +16,10 @@ class Recording:
     meant to be on the same clock; `checks` verifies that this is actually the case.
     """
 
-    source: str  # "mars-android" | "mars-ios" | "stray"
+    # "mars-android" | "mars-ios" | "mars-ios-arkit" | "web" | "advio" | "spectacular-rec" |
+    # "stray" (Stray Scanner, PhoneVIO with ARKit) | "phonevio-direct" (PhoneVIO with the
+    # camera alone, no ARKit)
+    source: str
     root: Path
     video: Path
     frame_t_ns: np.ndarray  # (N,) one timestamp per video frame, in video order
@@ -37,8 +40,17 @@ class Recording:
     # Size the intrinsics refer to (may differ from the video if the app rescales).
     intrinsics_size: tuple[int, int] | None = None  # (width, height)
 
+    # A calibration that came with the data (a public dataset's Kalibr file), for the frames
+    # as they are processed; None when the source has none. `calib.default_calibration` takes
+    # these instead of its assumptions, and self-calibration does not replace them.
+    lens_distortion: list[float] | None = None  # k1 k2 p1 p2, radial-tangential, normalised
+    R_imu_cam: np.ndarray | None = None  # (3, 3) p_imu = R_imu_cam @ p_cam + t_imu_cam
+    t_imu_cam: np.ndarray | None = None  # (3,) m, camera centre in the IMU frame
+    calibration_source: str | None = None
+
     # Optional reference trajectory from the phone's own tracker (ARKit/ARCore):
     # columns t_ns, x, y, z, qx, qy, qz, qw (camera pose in the tracker's world frame).
+    # None for recordings made without ARKit ("phonevio-direct"): no pose is ever made up.
     ref_poses: np.ndarray | None = None
     # True if the reference poses carry camera-frame stamps (ARKit/ARCore), so the camera-IMU
     # time offset applies to them too; False if they are already on the IMU clock.

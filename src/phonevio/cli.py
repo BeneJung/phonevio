@@ -166,11 +166,15 @@ def _apply_selfcalib(res, calib: Calibration, features: dict | None = None) -> C
             and res.peak_ratio <= PEAK_RATIO_MAX):
         out = replace(out, td_s=float(res.td_s))
         prov["td_s"] = "self-calibration (gyro vs. image motion)"
-    if f["cam_imu_rotation"] and res.snap_angle_deg < 8.0 and res.axis_excitation[1] >= 0.08:
+    # A calibration that came with the data (a dataset's Kalibr file) is not replaced.
+    given = {k for k in ("distortion", "R_imu_cam") if k in prov
+             and not prov[k].startswith(("assumed", "nominal"))}
+    if (f["cam_imu_rotation"] and "R_imu_cam" not in given and res.snap_angle_deg < 8.0
+            and res.axis_excitation[1] >= 0.08):
         out = replace(out, R_imu_cam=np.array(res.R_imu_cam_snapped).tolist())
         prov["R_imu_cam"] = "self-calibration, snapped to axis-aligned mounting"
     d = getattr(res, "distortion", None)
-    if f["distortion"] and d is not None and d.significant:
+    if f["distortion"] and "distortion" not in given and d is not None and d.significant:
         # k1 refers to normalised coordinates, so it holds at every image size.
         out = replace(out, distortion=[float(d.k1), float(d.k2), 0.0, 0.0])
         prov["distortion"] = "self-calibration (gyro-predicted feature motion), radial k1"
@@ -239,7 +243,8 @@ def _inbox_sessions(inbox: Path) -> list[Path]:
         elif any(d.iterdir()):
             console.print(f"[yellow]\\[WARN][/yellow] {d.name}/ is not a complete recording. "
                           "MARS Logger needs gyro_accel.csv, movie_metadata.csv and the video; "
-                          "Stray Scanner needs rgb.mp4, odometry.csv and imu.csv.",
+                          "PhoneVIO / Stray Scanner needs rgb.mp4, odometry.csv and imu.csv "
+                          "(ARKit poses optional).",
                           highlight=False)
     return out
 

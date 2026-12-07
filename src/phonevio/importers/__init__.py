@@ -42,7 +42,8 @@ def load_recording(root: Path, preroll: bool = False) -> Recording:
         f"Did not recognise {root} as a recording.\n"
         "  MARS Logger needs: gyro_accel.csv, movie_metadata.csv, a video "
         "(+ frame_timestamps.txt on Android)\n"
-        "  Stray Scanner needs: rgb.mp4, odometry.csv, imu.csv\n"
+        "  PhoneVIO / Stray Scanner needs: rgb.mp4, odometry.csv and imu.csv "
+        "(ARKit poses optional)\n"
         "  Spectacular Rec needs: data.jsonl and data.mov (or data.mp4)\n"
         f"  Found: {found}"
     )
