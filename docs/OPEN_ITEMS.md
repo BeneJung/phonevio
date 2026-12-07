@@ -64,8 +64,13 @@ with the section that did it.
     - a build signed for TestFlight;
     - `PrivacyInfo.xcprivacy`;
     - version 1.0 and the listing;
-    - GPLv3 against the App Store terms, a decision (ORB-SLAM3 and so the app are GPLv3;
-      `ORBSLAM3_GAPS.md`, "Rules for code taken from ORB-SLAM3").
+    - GPLv3 against the App Store terms (ORB-SLAM3 and so the app are GPLv3;
+      `ORBSLAM3_GAPS.md`, "Rules for code taken from ORB-SLAM3"). Decided 8 Dec: the ORB-SLAM3
+      authors are asked for an additional permission for app stores (GPLv3 section 7); the Swift
+      port alone is public under GPLv3 (https://github.com/BeneJung/orbslam3-swift). The app goes
+      into the App Store with ORB-SLAM3 only if they agree.
+    - The app's repository stays private until after the hand-in (4 Jan 2027), then it becomes
+      public under GPLv3 (the team agrees first).
 12. **Stray Scanner parts only where they are the best choice** (credited in About), our own
     record button, and optimisation of the app.
 13. Fix or drop the app's `scripts/orbslam_check` (it has not built since 4 Dec).
