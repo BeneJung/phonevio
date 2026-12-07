@@ -128,6 +128,77 @@ comes first.
 6. **Ablations.** Offset correction on/off; careful vs. careless recording; 480p vs. 720p.
 7. **Failure catalogue.** Which check fires for which recording mistake.
 
+## Planned: choosing the best of several runs without ARKit (written 1 Dec 2026)
+
+Not started; for after the feature freeze, and the candidate for a methodological contribution
+(open question 2 under "Settled and open").
+
+**Why.** The switch "Use ARKit as reference" runs our odometry with a few settings and keeps
+the run nearest to ARKit's path. That helps (0.80 to 0.86 of a single run's distance from
+ARKit on seven recordings; `docs/OWN_VIO.md`, "A few settings to choose from"), but the choice
+is ARKit's: its numbers may not go into the report, and phones and platforms without ARKit
+get nothing. The aim is a judge from the recording itself. The setting suits it: the phone
+computes after the recording, so time for several runs is there.
+
+**Prior work.** Fontan et al. 2024 ("Look Ma, No Ground Truth!", arXiv 2412.01116) tune
+visual SLAM without ground truth by how much the result moves when the images are disturbed.
+"Discovering Multiple Algorithm Configurations" (arXiv 2303.07434) learns a small set of
+complementary settings for DM-VIO and names choosing among them per sequence as future work.
+Neither uses the accelerometer as the judge, which our pipeline makes possible: the path is
+built from the pictures and the gyro alone, and the accelerometer only enters afterwards.
+
+**Step 1: track once, run the odometry several times** (open item 12 in `docs/OWN_VIO.md`).
+`runRecordingPass` (app, `Guidance/RecordingPass.swift`) tracks and then runs the odometry;
+split it so that the tracks, rays and IMU are kept and only `runOdometry` and the fit are
+repeated per setting. Today each run repeats the tracking: three runs cost three times one,
+afterwards about 1.2 times. Settings that change the tracker cannot share tracks. Every
+second frame can be approximated by taking every second frame's observations from the
+30-fps tracks; that is not the same as tracking at 15 fps (the tracker then follows other
+points), so check first on the seven recordings that the subsampled variant keeps its gain
+in dim light (65 to 42 and 24 to 20 cm). The runner that loops over the variants is
+`RecordingPassRunner` in `Guidance/MapView.swift`, which the UI work also changes: agree
+with whoever owns that file first.
+
+**Step 2: judges that need no ARKit,** each computed per run, all cheap:
+- *J1, the accelerometer.* The root mean square of the fit's equations (`inertialAlign`:
+  the second difference of the scaled path against the integrated accelerometer, per
+  equation) after the fit. Our path does not use the accelerometer, so this is a check by a
+  sensor the path never saw. Normalise by the number of equations; per map.
+- *J2, held-back tracks.* Before the odometry, hold back every fifth track (by id). After the
+  run, triangulate each held-back track with the run's poses and take the median
+  reprojection error (as `eval/full_vs_live/tools/trackq.py` does with ARKit's poses). It
+  shares the camera model's errors with the run, so it is only for comparing runs of one
+  recording, not recordings.
+- *J3, agreement.* The run whose path, after a similarity fit, is nearest to the other runs
+  (the medoid). Needs three runs or more.
+- *Known not to work alone:* the number of map losses (`docs/OWN_VIO.md`, "Full pass against
+  live on the phone's recordings": it did not pick the better run; and on 74f9907916 the breaks
+  are about equal at 30 and 15 frames a second while 15 is a third better: "Settings that follow
+  the conditions", step 3).
+- *Caution for J1:* the accelerometer fit's residual falls at 15 frames a second whether the
+  path gets better or worse (9559250e9a: residual 10.5 to 7.7 mm, path 8.1 to 11.0 cm), so it
+  cannot choose between frame rates; it may still compare runs at the same rate.
+- Combined: the run with the best mean rank over J1 to J3. Weights only if a plain mean of
+  ranks is clearly beaten, and then chosen with one recording held out at a time.
+
+**Step 3: evaluation.** On every recording and five seeds: the standard run alone; the
+choice by each judge and by the combination; the choice by ARKit (the upper bound); a random
+choice. The figure for the report: the share of the gap between the standard and the upper
+bound that each judge closes, as the geometric mean over recordings of the ratio to the
+standard run (as in the settings search). Data: the seven phone recordings with ARKit now,
+then the team's walks that end on a marked spot (start-to-end distance as the error,
+independent of ARKit), and ADVIO with ground truth if the import into the app's format is
+done. Rule: becomes the default for "several runs" only if it closes at least half of the
+gap on recordings it was not tuned on and is never worse than the standard run by more than
+the spread between seeds.
+
+**Step 4: in the app.** A switch "Choose the best of several runs" beside "Use ARKit as
+reference", or in its place; the result page names the judge and the kept run, and
+`summary.json` stores every run with its scores. Results chosen this way may be reported,
+since ARKit is not involved.
+
+**Effort.** Step 1 about a day; step 2 about a day; step 3 a day of runs and analysis.
+
 ## Schedule
 
 Submit on Wed 23 Dec. The official deadline (Mon 4 Jan) stays as buffer; the exam is on 7 Jan.

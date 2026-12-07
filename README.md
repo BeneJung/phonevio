@@ -17,7 +17,7 @@ Three stages; each works without the next. Times are from a MacBook Pro M2 Pro.
 |---|---|---|---|
 | 1 The pipeline on a public recording | A Mac or Linux computer, Docker, uv | 25 min the first time (20-25 of them build the ORB-SLAM3 image), 2 min after | A trajectory plot opens; the terminal prints the error against ARKit (6-16 cm) |
 | 2 Your own recording through the pipeline | Stage 1 and an iPhone with the app of stage 3, or a Pro iPhone with Stray Scanner from the App Store | 5 min | `runs/<session>/viewer.html` with your path |
-| 3 Everything on the phone | A Mac with Xcode, an Apple ID (a free one will do), an iPhone on iOS 15 or later, a cable | 30-45 min the first time | The map grows on the screen while you record; a result page with the path in metres afterwards |
+| 3 Everything on the phone | A Mac with Xcode, an Apple ID (a free one will do), an iPhone on iOS 15 or later, a cable | 20-30 min the first time | The map grows on the screen while you record; a result page with the path in metres afterwards |
 
 1. **Stage 1** is [Quick start](#quick-start) below: five commands, no phone.
 2. **Stage 2** is [Your own recording](#your-own-recording).
@@ -110,30 +110,32 @@ phone:
 - **While recording:** our own visual-inertial odometry (Swift, no library) draws the path
   and the map as they grow, and warns before tracking is lost.
 - **After the recording:** the same odometry once more on the stored video at full quality,
-  and ORB-SLAM3 (built for iOS in the separate repository `orbslam3-ios`, GPLv3). Each has
-  its own result page: path in metres, map, distance between start and end.
+  and ORB-SLAM3 (our plain 1:1 Swift port of upstream ORB-SLAM3, inside the app, GPLv3),
+  for comparison. Each has its own tab on the recording's page: path in metres, map,
+  distance between start and end.
 - **Export:** path as TUM, EuRoC or KITTI, map as PLY, PCD or XYZ, z up; or the whole
   recording for `phonevio run` on the computer.
 
-### Build and install (30-45 min the first time)
+### Build and install (20-30 min the first time)
 
-You need a Mac with Xcode 16 or later (built here with Xcode 27.2) and CMake
-(`brew install cmake`). The paths must not contain spaces.
+You need a Mac with Xcode 16 or later (built here with Xcode 27.2). The app is all Swift; no
+library has to be built first.
 
 ```bash
 mkdir phonevio-app && cd phonevio-app
-git clone https://github.com/BeneJung/orbslam3-ios.git orbslam3-ios
-git clone https://github.com/BeneJung/phonevio-ios.git app/scanner
-orbslam3-ios/scripts/build_all.sh      # ORB-SLAM3 and OpenCV for the phone, about 10 min
-open app/scanner/StrayScanner.xcworkspace
+git clone https://github.com/BeneJung/phonevio-ios.git app/PhoneVIO
+app/PhoneVIO/scripts/make_vocabulary/build.sh   # vocabulary/ORBvoc.bin (49 MB, not in git), once
+open app/PhoneVIO/PhoneVIO.xcodeproj
 ```
 
-The Xcode project looks for `orbslam3-ios/dist` two folders above itself, which is why the
-app goes into `app/scanner`.
+ORB-SLAM3 needs its vocabulary as `ORBvoc.bin`, a binary form of upstream's `ORBvoc.txt`. The
+script downloads `ORBvoc.txt` from upstream ORB-SLAM3 and converts it (a minute or two); the
+Xcode project expects the result in `app/PhoneVIO/vocabulary/`, so build it before the
+first Run.
 
 In Xcode:
 
-1. Click the project "StrayScanner" in the left column, target "StrayScanner", tab "Signing
+1. Click the project "PhoneVIO" in the left column, target "PhoneVIO", tab "Signing
    & Capabilities". Choose your Apple ID under "Team", and change "Bundle Identifier" to
    something of your own (for example `com.<your name>.phonevio`).
 2. Connect the iPhone by cable and choose it in the bar at the top. The first time the
@@ -145,19 +147,28 @@ In Xcode:
 
 ### First recording (3 min)
 
-1. Open the app, tap "Record new session". Hold the phone in landscape.
-2. Press record and move sideways by 30-50 cm, then slowly around the scene. The map
+1. Open the app, tap "New recording". Hold the phone in landscape.
+2. Move sideways by 30-50 cm until the screen says "Ready to record" and the record button
+   lights up (hold the button to record without waiting). Press record and move slowly
+   around the scene. The map
    appears in the lower left corner after a few seconds; the scale bar appears once the
    path is in metres (about 6 s). Tap the map to enlarge it.
-3. Come back to where you started and stop. The result page shows the preview at once;
-   the full result and ORB-SLAM3 follow by themselves (each roughly as long as the
-   recording). "Ends 0.12 m from its start" is the drift of that loop.
+3. Come back to where you started and stop. The recording's page shows the preview at
+   once; the full result and ORB-SLAM3 follow by themselves (each roughly as long as the
+   recording). "Start to end 0.12 m" is the drift of that loop. The same page opens later
+   from the list, with the video below the map.
 4. The arrow at the top exports. "Recording" gives the folder that `phonevio run` reads
    (stage 2).
 
-Settings (the gear on the start page): whether the two computations start by themselves,
-loop closing of ORB-SLAM3 (switch it off to measure drift), and, on iPhones with a LiDAR
-scanner, whether its depth is recorded (off by default).
+Settings (the gear on the start page): the focus lock, whether the two computations start
+by themselves, loop closing of each engine (switch it off to measure drift), ARKit as the
+reference, and, on iPhones with a LiDAR scanner, whether its depth is recorded (off by
+default).
+
+To try things out: "Try other settings" (in the settings, or on a recording's page) lists
+the values inside our own odometry, each with what it does and what was measured when it is
+moved. A recording's page then computes a "Variant" with them and shows it beside the
+standard result, in numbers and as a second path in the same map.
 
 What was measured, on which recordings, and what is still untested on a phone:
 [docs/OWN_VIO.md](docs/OWN_VIO.md).
@@ -176,6 +187,12 @@ The checks end with one line for the four assumptions visual odometry rests on (
 lecture 1): illumination, static scene, texture, overlap.
 
 Single steps: `phonevio check <session>`, `phonevio selfcalib <session>`.
+
+**Which odometry** (`--engine`). `orbslam3` (the default) runs ORB-SLAM3 in Docker. `own`
+runs `src/phonevio/vio`, the Python prototype of our own odometry as of 27 Nov 2026, without
+Docker. It is not developed further here: the app's Our VIO (Swift) has changed since, so the
+prototype's numbers are not the app's; numbers for Our VIO come from the app
+([docs/OWN_VIO.md](docs/OWN_VIO.md)).
 
 **Measuring drift.** Record a loop that ends at the start, then
 `uv run phonevio run <session> --odometry`: with loop closure off, the start-to-end
