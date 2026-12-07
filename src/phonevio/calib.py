@@ -45,7 +45,8 @@ class Calibration:
 
 
 def default_calibration(rec: Recording, info: VideoInfo) -> Calibration:
-    """Best calibration available without any calibration procedure."""
+    """Best calibration available without any calibration procedure: a calibration that came
+    with the data (Recording.lens_distortion, R_imu_cam, t_imu_cam) where there is one."""
     cam = intrinsics_from_metadata(rec, info)
     prov = {"camera": cam.source, "distortion": "assumed zero",
             "R_imu_cam": "nominal rear-camera mounting", "t_imu_cam": "assumed zero (< 10 cm)",
@@ -66,7 +67,17 @@ def default_calibration(rec: Recording, info: VideoInfo) -> Calibration:
         td, prov["td_s"] = 0.0, "assumed zero (stamp reference unknown)"
     dt = np.diff(rec.imu_t_ns)
     rate = 1e9 / float(np.median(dt[dt > 0]))
-    return Calibration(camera=cam, distortion=[0.0, 0.0, 0.0, 0.0],
-                       R_imu_cam=R_IMU_CAM_REAR.tolist(), t_imu_cam=[0.0, 0.0, 0.0], td_s=td,
+    distortion, R_imu_cam, t_imu_cam = [0.0, 0.0, 0.0, 0.0], R_IMU_CAM_REAR, np.zeros(3)
+    if rec.lens_distortion is not None:
+        distortion = [float(x) for x in rec.lens_distortion]
+        prov["distortion"] = rec.calibration_source or "came with the data"
+    if rec.R_imu_cam is not None:
+        R_imu_cam = np.asarray(rec.R_imu_cam, float)
+        prov["R_imu_cam"] = rec.calibration_source or "came with the data"
+    if rec.t_imu_cam is not None:
+        t_imu_cam = np.asarray(rec.t_imu_cam, float)
+        prov["t_imu_cam"] = rec.calibration_source or "came with the data"
+    return Calibration(camera=cam, distortion=distortion,
+                       R_imu_cam=R_imu_cam.tolist(), t_imu_cam=t_imu_cam.tolist(), td_s=td,
                        readout_s=readout_s, imu_rate_hz=rate, imu_noise=dict(PHONE_IMU_NOISE),
                        provenance=prov, readout_axis=axis)
