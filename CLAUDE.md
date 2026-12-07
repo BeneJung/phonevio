@@ -2,6 +2,8 @@
 
 Goal: phone recording + one command → VIO trajectory on screen (VAMR mini-project 2026).
 What we build and when: `docs/PLAN.md`. How the team works: `docs/WORKFLOW.md`.
+Open to-dos: `docs/OPEN_ITEMS.md`. Development log: `docs/OWN_VIO.md`. The iPhone app (PhoneVIO)
+is the separate repository phonevio-ios, checked out beside this one as `app/PhoneVIO`.
 
 **At the start of every session, read all files in `docs/status/`** to see what each teammate
 is working on, what blocks them and what they found.
