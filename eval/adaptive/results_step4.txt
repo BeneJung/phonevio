@@ -1,0 +1,221 @@
+# Step 4 of 'Settings that follow the conditions' (1 Dec 2026, night). Tools beside this file; runs in a scratchpad (seeds 20-24).
+
+## 4a, rigid joins
+4a: two seeds of the same setting, alternating every 8 s (rigid joins)
+  s2_std   74f9907916: own runs 40.3 (35.2-43.5); stitched 43.5, 39.2, 40.4; join residual median 0.18 cm over 18 joins, 0 cuts moved; scale at joins 0.156-1.116 -> within
+  s2_std   5027634d8d: own runs 95.4 (88.2-103.7); stitched 99.7, 89.6, 98.7; join residual median 0.58 cm over 15 joins, 0 cuts moved; scale at joins 0.489-2.420 -> within
+  s2_std   77140aa721: own runs 11.4 (10.0-12.8); stitched 33.5, 116.5, 42.2; join residual median 0.27 cm over 45 joins, 0 cuts moved; scale at joins 0.089-1.668 -> OUTSIDE
+  s2_std   c4f26ee668: own runs 0.2 (0.2-0.2); stitched 0.2, 0.2, 0.2; join residual median nan cm over 0 joins, 0 cuts moved; scale at joins 1.000-1.000 -> within
+  s2_std   9559250e9a: own runs 8.1 (7.5-8.8); stitched 7.6, 8.8, 8.5; join residual median 0.18 cm over 9 joins, 0 cuts moved; scale at joins 0.943-1.045 -> within
+  s2_std   1b44435d50: own runs 0.8 (0.4-1.0); stitched 1.0, 0.9, 0.8; join residual median nan cm over 0 joins, 0 cuts moved; scale at joins 1.000-1.000 -> within
+  s2_std   76f5cdbb01: own runs 8.1 (6.7-9.2); stitched 11.3, 9.1, 11.1; join residual median 0.43 cm over 6 joins, 0 cuts moved; scale at joins 0.965-1.055 -> OUTSIDE
+  s2_fps15 74f9907916: own runs 27.5 (23.2-30.7); stitched 24.3, 35.9, 29.0; join residual median 0.43 cm over 18 joins, 0 cuts moved; scale at joins 0.274-1.433 -> OUTSIDE
+  s2_fps15 5027634d8d: own runs 59.3 (54.2-65.4); stitched 58.1, 64.7, 61.5; join residual median 0.66 cm over 15 joins, 0 cuts moved; scale at joins 0.695-1.106 -> within
+  s2_fps15 77140aa721: own runs 11.7 (9.3-14.9); stitched 34.0, 27.6, 27.1; join residual median 0.31 cm over 45 joins, 0 cuts moved; scale at joins 0.829-1.148 -> OUTSIDE
+  s2_fps15 c4f26ee668: own runs 0.2 (0.2-0.3); stitched 0.3, 0.2, 0.2; join residual median nan cm over 0 joins, 0 cuts moved; scale at joins 1.000-1.000 -> within
+  s2_fps15 9559250e9a: own runs 11.0 (10.1-11.9); stitched 10.1, 10.3, 12.0; join residual median 0.14 cm over 9 joins, 0 cuts moved; scale at joins 0.988-1.007 -> OUTSIDE
+  s2_fps15 1b44435d50: own runs 0.9 (0.6-1.3); stitched 1.3, 0.7, 0.9; join residual median nan cm over 0 joins, 0 cuts moved; scale at joins 1.000-1.000 -> within
+  s2_fps15 76f5cdbb01: own runs 8.7 (8.0-9.4); stitched 8.1, 9.2, 8.8; join residual median 0.35 cm over 6 joins, 0 cuts moved; scale at joins 0.960-1.069 -> within
+
+## 4a, shift joins
+4a: two seeds of the same setting, alternating every 8 s (shift joins)
+  s2_std   74f9907916: own runs 40.3 (35.2-43.5); stitched 43.3, 39.4, 40.1; join residual median 0.25 cm over 18 joins, 0 cuts moved; scale at joins 0.156-1.116 -> within
+  s2_std   5027634d8d: own runs 95.4 (88.2-103.7); stitched 99.7, 89.4, 99.6; join residual median 0.97 cm over 15 joins, 0 cuts moved; scale at joins 0.489-2.420 -> within
+  s2_std   77140aa721: own runs 11.4 (10.0-12.8); stitched 13.3, 13.6, 13.9; join residual median 0.45 cm over 45 joins, 0 cuts moved; scale at joins 0.089-1.668 -> OUTSIDE
+  s2_std   c4f26ee668: own runs 0.2 (0.2-0.2); stitched 0.2, 0.2, 0.2; join residual median nan cm over 0 joins, 0 cuts moved; scale at joins 1.000-1.000 -> within
+  s2_std   9559250e9a: own runs 8.1 (7.5-8.8); stitched 7.8, 8.8, 8.4; join residual median 0.26 cm over 9 joins, 0 cuts moved; scale at joins 0.943-1.045 -> within
+  s2_std   1b44435d50: own runs 0.8 (0.4-1.0); stitched 1.0, 0.9, 0.8; join residual median nan cm over 0 joins, 0 cuts moved; scale at joins 1.000-1.000 -> within
+  s2_std   76f5cdbb01: own runs 8.1 (6.7-9.2); stitched 6.7, 8.5, 7.9; join residual median 0.47 cm over 6 joins, 0 cuts moved; scale at joins 0.965-1.055 -> within
+  s2_fps15 74f9907916: own runs 27.5 (23.2-30.7); stitched 23.8, 33.0, 24.2; join residual median 0.56 cm over 18 joins, 0 cuts moved; scale at joins 0.274-1.433 -> OUTSIDE
+  s2_fps15 5027634d8d: own runs 59.3 (54.2-65.4); stitched 55.4, 63.6, 63.6; join residual median 0.93 cm over 15 joins, 0 cuts moved; scale at joins 0.695-1.106 -> within
+  s2_fps15 77140aa721: own runs 11.7 (9.3-14.9); stitched 11.1, 10.4, 11.5; join residual median 0.36 cm over 45 joins, 0 cuts moved; scale at joins 0.829-1.148 -> within
+  s2_fps15 c4f26ee668: own runs 0.2 (0.2-0.3); stitched 0.3, 0.2, 0.2; join residual median nan cm over 0 joins, 0 cuts moved; scale at joins 1.000-1.000 -> within
+  s2_fps15 9559250e9a: own runs 11.0 (10.1-11.9); stitched 10.2, 10.4, 11.7; join residual median 0.16 cm over 9 joins, 0 cuts moved; scale at joins 0.988-1.007 -> within
+  s2_fps15 1b44435d50: own runs 0.9 (0.6-1.3); stitched 1.3, 0.7, 0.9; join residual median nan cm over 0 joins, 0 cuts moved; scale at joins 1.000-1.000 -> within
+  s2_fps15 76f5cdbb01: own runs 8.7 (8.0-9.4); stitched 8.3, 9.3, 8.9; join residual median 0.48 cm over 6 joins, 0 cuts moved; scale at joins 0.960-1.069 -> within
+
+## 4c (pieces before the fit, new segment)
+c4_std   74f9907916: own 40.3 (35.2-43.5); stitched before the fit 32.6, 35.2, 42.9; segments 16/19/18; scale per piece 0.00-0.14 (median 0.02) -> OUTSIDE
+c4_std   5027634d8d: own 95.4 (88.2-103.7); stitched before the fit 102.9, 102.6, 123.0; segments 43/41/46; scale per piece 0.00-0.03 (median 0.00) -> OUTSIDE
+c4_std   77140aa721: own 11.4 (10.0-12.8); stitched before the fit 30.1, 34.4, 30.6; segments 22/21/22; scale per piece 0.00-0.04 (median 0.02) -> OUTSIDE
+c4_std   c4f26ee668: own 0.2 (0.2-0.2); stitched before the fit 0.2, 0.2, 0.2; segments 1/1/1; scale per piece 0.03-0.03 (median 0.03) -> within
+c4_std   9559250e9a: own 8.1 (7.5-8.8); stitched before the fit 6.9, 8.4, 7.9; segments 8/8/8; scale per piece 0.04-0.12 (median 0.08) -> OUTSIDE
+c4_std   1b44435d50: own 0.8 (0.4-1.0); stitched before the fit 1.0, 0.9, 0.8; segments 1/1/1; scale per piece 0.01-0.02 (median 0.01) -> within
+c4_std   76f5cdbb01: own 8.1 (6.7-9.2); stitched before the fit 7.8, 11.4, 9.2; segments 6/6/5; scale per piece 0.10-0.23 (median 0.19) -> OUTSIDE
+c4_fps15 74f9907916: own 27.5 (23.2-30.7); stitched before the fit 16.7, 30.6, 22.5; segments 19/17/19; scale per piece 0.00-0.13 (median 0.02) -> OUTSIDE
+c4_fps15 5027634d8d: own 59.3 (54.2-65.4); stitched before the fit 55.2, 55.0, 74.6; segments 15/16/15; scale per piece 0.00-0.07 (median 0.02) -> OUTSIDE
+c4_fps15 77140aa721: own 11.7 (9.3-14.9); stitched before the fit 44.0, 19.3, 14.0; segments 25/24/21; scale per piece 0.00-0.32 (median 0.03) -> OUTSIDE
+c4_fps15 c4f26ee668: own 0.2 (0.2-0.3); stitched before the fit 0.3, 0.2, 0.2; segments 1/1/1; scale per piece 0.04-0.04 (median 0.04) -> within
+c4_fps15 9559250e9a: own 11.0 (10.1-11.9); stitched before the fit 16.1, 13.0, 17.1; segments 10/10/10; scale per piece 0.06-0.80 (median 0.24) -> OUTSIDE
+c4_fps15 1b44435d50: own 0.9 (0.6-1.3); stitched before the fit 1.3, 0.7, 0.9; segments 1/1/1; scale per piece 0.02-0.02 (median 0.02) -> within
+c4_fps15 76f5cdbb01: own 8.7 (8.0-9.4); stitched before the fit 7.3, 8.7, 8.5; segments 9/9/8; scale per piece 0.07-0.34 (median 0.15) -> OUTSIDE
+within: 4 of 14
+
+## 4d-1 (pieces before the fit, unit + shift, same segment)
+d1_std   74f9907916: own 40.3 (35.2-43.5); stitched before the fit 29.6, 34.4, 38.7; segments 12/13/13; scale per piece 0.00-0.05 (median 0.01); 16 joins, ratio 0.86-5.99, scatter up to 18.6 % -> OUTSIDE
+d1_std   5027634d8d: own 95.4 (88.2-103.7); stitched before the fit 89.8, 86.8, 111.9; segments 41/39/44; scale per piece 0.00-0.03 (median 0.00); 6 joins, ratio 0.63-5.49, scatter up to 33.9 % -> OUTSIDE
+d1_std   77140aa721: own 11.4 (10.0-12.8); stitched before the fit 21.9, 17.8, 29.5; segments 7/6/7; scale per piece 0.00-0.05 (median 0.02); 45 joins, ratio 0.55-21.68, scatter up to 92.1 % -> OUTSIDE
+d1_std   c4f26ee668: own 0.2 (0.2-0.2); stitched before the fit 0.2, 0.2, 0.2; segments 1/1/1; scale per piece 0.03-0.03 (median 0.03) -> within
+d1_std   9559250e9a: own 8.1 (7.5-8.8); stitched before the fit 10.3, 8.8, 8.5; segments 5/5/5; scale per piece 0.05-0.13 (median 0.09); 9 joins, ratio 0.89-1.23, scatter up to 1.1 % -> OUTSIDE
+d1_std   1b44435d50: own 0.8 (0.4-1.0); stitched before the fit 1.0, 0.9, 0.8; segments 1/1/1; scale per piece 0.01-0.02 (median 0.01) -> within
+d1_std   76f5cdbb01: own 8.1 (6.7-9.2); stitched before the fit 10.3, 11.7, 7.8; segments 4/4/4; scale per piece 0.10-0.21 (median 0.18); 6 joins, ratio 0.89-1.06, scatter up to 0.8 % -> OUTSIDE
+d1_fps15 74f9907916: own 27.5 (23.2-30.7); stitched before the fit 22.6, 19.7, 32.5; segments 14/11/14; scale per piece 0.00-0.07 (median 0.01); 16 joins, ratio 0.71-2.74, scatter up to 108.9 % -> OUTSIDE
+d1_fps15 5027634d8d: own 59.3 (54.2-65.4); stitched before the fit 52.2, 76.4, 62.5; segments 12/11/12; scale per piece 0.00-0.05 (median 0.03); 14 joins, ratio 0.65-1.11, scatter up to 21.1 % -> OUTSIDE
+d1_fps15 77140aa721: own 11.7 (9.3-14.9); stitched before the fit 37.7, 31.9, 11.6; segments 10/9/7; scale per piece 0.00-0.07 (median 0.02); 45 joins, ratio 0.18-39.84, scatter up to 5318.9 % -> OUTSIDE
+d1_fps15 c4f26ee668: own 0.2 (0.2-0.3); stitched before the fit 0.3, 0.2, 0.2; segments 1/1/1; scale per piece 0.04-0.04 (median 0.04) -> within
+d1_fps15 9559250e9a: own 11.0 (10.1-11.9); stitched before the fit 10.9, 12.7, 10.8; segments 7/7/7; scale per piece 0.06-0.88 (median 0.21); 9 joins, ratio 0.98-1.07, scatter up to 2.8 % -> OUTSIDE
+d1_fps15 1b44435d50: own 0.9 (0.6-1.3); stitched before the fit 1.3, 0.7, 0.9; segments 1/1/1; scale per piece 0.02-0.02 (median 0.02) -> within
+d1_fps15 76f5cdbb01: own 8.7 (8.0-9.4); stitched before the fit 9.3, 11.0, 8.8; segments 7/8/7; scale per piece 0.05-0.34 (median 0.14); 6 joins, ratio 0.47-1.58, scatter up to 0.7 % -> OUTSIDE
+within: 4 of 14
+
+## 4b (two rates stitched by brightness, shift joins)
+4b: every frame / every second frame stitched by brightness (under 30 over >= 4 s), same seed
+  74f9907916: 2 stretches, dim 18 of 55 s; every frame 40.3 (35.2-43.5); every 2nd 27.5 (23.2-30.7); stitched 37.6 (32.5-40.8)
+  5027634d8d: 2 stretches, dim 25 of 46 s; every frame 95.4 (88.2-103.7); every 2nd 59.3 (54.2-65.4); stitched 78.1 (72.4-86.0)
+  77140aa721: 3 stretches, dim 13 of 126 s; every frame 11.4 (10.0-12.8); every 2nd 11.7 (9.3-14.9); stitched 10.5 (7.6-12.7)
+  c4f26ee668: 1 stretches, dim 0 of 5 s; every frame 0.2 (0.2-0.2); every 2nd 0.2 (0.2-0.3); stitched 0.2 (0.2-0.2)
+  9559250e9a: 1 stretches, dim 0 of 26 s; every frame 8.1 (7.5-8.8); every 2nd 11.0 (10.1-11.9); stitched 8.1 (7.5-8.8)
+  1b44435d50: 1 stretches, dim 0 of 7 s; every frame 0.8 (0.4-1.0); every 2nd 0.9 (0.6-1.3); stitched 0.8 (0.4-1.0)
+  76f5cdbb01: 1 stretches, dim 0 of 22 s; every frame 8.1 (6.7-9.2); every 2nd 8.7 (8.0-9.4); stitched 8.0 (6.7-9.1)
+
+## Bridgeability
+b_std: (1) scatter of the ratio between two runs, per second, by the younger map's age (all recordings, all seed pairs):
+   age    0-1    s: median scatter   2.9 %, under 5 % in   70 % of 270 seconds
+   age    1-2    s: median scatter   1.6 %, under 5 % in   77 % of 189 seconds
+   age    2-4    s: median scatter   0.9 %, under 5 % in   89 % of 296 seconds
+   age    4-8    s: median scatter   1.0 %, under 5 % in   91 % of 276 seconds
+   age    8-     s: median scatter   2.0 %, under 5 % in   80 % of 995 seconds
+   -> age threshold T = 0 s (first bin whose median scatter is under 5 %)
+b_std: (2) breaks bridgeable (T = 0 s; and with no age required)
+   74f9907916: 11 breaks per run; bridgeable K=2   5 %, K=3   9 %, K=5  16 %  (no age required:   5 /   9 /  16 %)
+   5027634d8d: 39 breaks per run; bridgeable K=2   3 %, K=3   3 %, K=5   5 %  (no age required:   3 /   3 /   5 %)
+   77140aa721: 5 breaks per run; bridgeable K=2   0 %, K=3   0 %, K=5   0 %  (no age required:   0 /   0 /   0 %)
+   c4f26ee668: no breaks
+   9559250e9a: 4 breaks per run; bridgeable K=2   0 %, K=3   0 %, K=5   0 %  (no age required:   0 /   0 /   0 %)
+   1b44435d50: no breaks
+   76f5cdbb01: 3 breaks per run; bridgeable K=2  27 %, K=3  40 %, K=5  67 %  (no age required:  27 /  40 /  67 %)
+b_std: (3) breaks bridged by runs of b_fps15 (same seeds and others; nearest shared frame)
+   74f9907916: 11 breaks per run; bridged by b_fps15 runs: 1 run   0 %, 3 runs   0 %, 5 runs   0 %
+   5027634d8d: 39 breaks per run; bridged by b_fps15 runs: 1 run   1 %, 3 runs   1 %, 5 runs   2 %
+   77140aa721: 5 breaks per run; bridged by b_fps15 runs: 1 run   0 %, 3 runs   0 %, 5 runs   0 %
+   9559250e9a: 4 breaks per run; bridged by b_fps15 runs: 1 run   0 %, 3 runs   0 %, 5 runs   0 %
+   76f5cdbb01: 3 breaks per run; bridged by b_fps15 runs: 1 run   0 %, 3 runs   0 %, 5 runs   0 %
+b_fps15: (1) scatter of the ratio between two runs, per second, by the younger map's age (all recordings, all seed pairs):
+   age    0-1    s: median scatter   1.6 %, under 5 % in   78 % of 286 seconds
+   age    1-2    s: median scatter   1.5 %, under 5 % in   79 % of 217 seconds
+   age    2-4    s: median scatter   1.1 %, under 5 % in   92 % of 277 seconds
+   age    4-8    s: median scatter   1.2 %, under 5 % in   91 % of 235 seconds
+   age    8-     s: median scatter   1.8 %, under 5 % in   88 % of 867 seconds
+   -> age threshold T = 0 s (first bin whose median scatter is under 5 %)
+b_fps15: (2) breaks bridgeable (T = 0 s; and with no age required)
+   74f9907916: 11 breaks per run; bridgeable K=2   6 %, K=3  11 %, K=5  17 %  (no age required:   6 /  11 /  17 %)
+   5027634d8d: 13 breaks per run; bridgeable K=2   3 %, K=3   5 %, K=5   6 %  (no age required:   3 /   5 /   6 %)
+   77140aa721: 7 breaks per run; bridgeable K=2   6 %, K=3   6 %, K=5   6 %  (no age required:   6 /   6 /   6 %)
+   c4f26ee668: no breaks
+   9559250e9a: 6 breaks per run; bridgeable K=2   0 %, K=3   0 %, K=5   0 %  (no age required:   0 /   0 /   0 %)
+   1b44435d50: no breaks
+   76f5cdbb01: 6 breaks per run; bridgeable K=2   3 %, K=3   3 %, K=5   3 %  (no age required:   3 /   3 /   3 %)
+
+## Coverage only
+74f9907916: 11 breaks per run of b_std; share of b_std runs with one map across a break: mean 78 %, breaks covered by at least one: 82 %
+5027634d8d: 39 breaks per run of b_std; share of b_std runs with one map across a break: mean 25 %, breaks covered by at least one: 42 %
+77140aa721: 5 breaks per run of b_std; share of b_std runs with one map across a break: mean 7 %, breaks covered by at least one: 7 %
+9559250e9a: 4 breaks per run of b_std; share of b_std runs with one map across a break: mean 5 %, breaks covered by at least one: 21 %
+76f5cdbb01: 3 breaks per run of b_std; share of b_std runs with one map across a break: mean 27 %, breaks covered by at least one: 67 %
+74f9907916: 11 breaks per run of b_std; share of b_fps15 runs with one map across a break: mean 0 %, breaks covered by at least one: 0 %
+5027634d8d: 39 breaks per run of b_std; share of b_fps15 runs with one map across a break: mean 39 %, breaks covered by at least one: 43 %
+77140aa721: 5 breaks per run of b_std; share of b_fps15 runs with one map across a break: mean 0 %, breaks covered by at least one: 0 %
+9559250e9a: 4 breaks per run of b_std; share of b_fps15 runs with one map across a break: mean 0 %, breaks covered by at least one: 0 %
+76f5cdbb01: 3 breaks per run of b_std; share of b_fps15 runs with one map across a break: mean 0 %, breaks covered by at least one: 0 %
+
+## Why covered breaks fail the agreement test
+74f9907916: 174 (break, covering run) pairs: agree both 12, before unmeasurable 55, after unmeasurable 60, before disagrees 75, after disagrees 76
+   pairs of frames measured: before median 12, after median 12; scatter where measurable: before median 6.8 %, after median 7.4 %
+5027634d8d: 197 (break, covering run) pairs: agree both 11, before unmeasurable 135, after unmeasurable 112, before disagrees 31, after disagrees 45
+   pairs of frames measured: before median 1, after median 0; scatter where measurable: before median 5.0 %, after median 5.4 %
+
+## 4e-0
+74f9907916 (b_std): 35 covered breaks with a measurable new map; median |log size| (b) own fit 0.331 (39.2 %), (c) covering run 0.433 (54.2 %); (c) worse in 54 % -> FAIL
+5027634d8d (b_std): 33 covered breaks with a measurable new map; median |log size| (b) own fit 0.559 (75.0 %), (c) covering run 0.575 (77.8 %); (c) worse in 55 % -> FAIL
+
+## 4f-4 consensus
+consensus of K = 3 runs per setting (b_std); single runs: their range; consensus path
+  74f9907916: single 39.7 (35.2-43.0); consensus 41.6; path 10.68 m (single 10.59-11.11); steps from old maps 84 %, young 15 %, carried 1 %, none 0 %; disagreement median 0.008 m/s
+  5027634d8d: single 96.3 (88.2-103.7); consensus 100.1; path 8.80 m (single 8.66-9.54); steps from old maps 26 %, young 59 %, carried 15 %, none 0 %; disagreement median 0.024 m/s
+  77140aa721: single 10.9 (10.0-11.6); consensus 11.0; path 21.02 m (single 21.34-21.55); steps from old maps 92 %, young 7 %, carried 0 %, none 0 %; disagreement median 0.011 m/s
+  c4f26ee668: single 0.2 (0.2-0.2); consensus 0.2; path 0.19 m (single 0.19-0.19); steps from old maps 67 %, young 33 %, carried 0 %, none 0 %; disagreement median 0.000 m/s
+  9559250e9a: single 8.0 (7.5-8.5); consensus 8.4; path 9.34 m (single 9.33-9.38); steps from old maps 68 %, young 27 %, carried 6 %, none 0 %; disagreement median 0.005 m/s
+  1b44435d50: single 0.9 (0.9-1.0); consensus 1.0; path 0.34 m (single 0.34-0.34); steps from old maps 79 %, young 21 %, carried 0 %, none 0 %; disagreement median 0.001 m/s
+  76f5cdbb01: single 8.1 (6.7-9.2); consensus 8.1; path 6.48 m (single 6.43-6.60); steps from old maps 70 %, young 25 %, carried 5 %, none 0 %; disagreement median 0.006 m/s
+consensus of K = 3 runs per setting (b_fps15); single runs: their range; consensus path
+  74f9907916: single 28.1 (24.8-30.7); consensus 29.3; path 11.12 m (single 11.02-11.41); steps from old maps 77 %, young 21 %, carried 2 %, none 0 %; disagreement median 0.007 m/s
+  5027634d8d: single 57.4 (54.2-61.7); consensus 55.9; path 10.36 m (single 10.38-10.53); steps from old maps 37 %, young 30 %, carried 33 %, none 1 %; disagreement median 0.011 m/s
+  77140aa721: single 11.2 (9.3-13.3); consensus 8.6; path 20.71 m (single 20.78-21.26); steps from old maps 93 %, young 7 %, carried 0 %, none 0 %; disagreement median 0.008 m/s
+  c4f26ee668: single 0.2 (0.2-0.3); consensus 0.2; path 0.19 m (single 0.19-0.20); steps from old maps 66 %, young 34 %, carried 0 %, none 0 %; disagreement median 0.000 m/s
+  9559250e9a: single 11.2 (10.1-11.9); consensus 11.2; path 9.62 m (single 9.53-9.66); steps from old maps 59 %, young 27 %, carried 14 %, none 0 %; disagreement median 0.003 m/s
+  1b44435d50: single 1.1 (0.7-1.3); consensus 1.2; path 0.34 m (single 0.32-0.34); steps from old maps 79 %, young 21 %, carried 0 %, none 0 %; disagreement median 0.001 m/s
+  76f5cdbb01: single 8.8 (8.0-9.4); consensus 8.5; path 6.52 m (single 6.43-6.50); steps from old maps 50 %, young 41 %, carried 9 %, none 0 %; disagreement median 0.005 m/s
+consensus of K = 5 runs per setting (b_std); single runs: their range; consensus path
+  74f9907916: single 40.3 (35.2-43.5); consensus 43.6; path 10.55 m (single 10.59-11.11); steps from old maps 84 %, young 15 %, carried 0 %, none 0 %; disagreement median 0.009 m/s
+  5027634d8d: single 95.4 (88.2-103.7); consensus 98.1; path 8.83 m (single 8.66-9.54); steps from old maps 26 %, young 58 %, carried 15 %, none 0 %; disagreement median 0.024 m/s
+  77140aa721: single 11.4 (10.0-12.8); consensus 10.1; path 20.94 m (single 21.34-21.55); steps from old maps 92 %, young 7 %, carried 0 %, none 0 %; disagreement median 0.013 m/s
+  c4f26ee668: single 0.2 (0.2-0.2); consensus 0.2; path 0.19 m (single 0.19-0.20); steps from old maps 67 %, young 33 %, carried 0 %, none 0 %; disagreement median 0.000 m/s
+  9559250e9a: single 8.1 (7.5-8.8); consensus 8.4; path 9.36 m (single 9.33-9.46); steps from old maps 71 %, young 24 %, carried 6 %, none 0 %; disagreement median 0.007 m/s
+  1b44435d50: single 0.8 (0.4-1.0); consensus 0.9; path 0.34 m (single 0.33-0.34); steps from old maps 79 %, young 21 %, carried 0 %, none 0 %; disagreement median 0.001 m/s
+  76f5cdbb01: single 8.1 (6.7-9.2); consensus 8.0; path 6.49 m (single 6.43-6.60); steps from old maps 70 %, young 25 %, carried 5 %, none 0 %; disagreement median 0.009 m/s
+consensus of K = 5 runs per setting (b_fps15); single runs: their range; consensus path
+  74f9907916: single 27.5 (23.2-30.7); consensus 27.7; path 11.14 m (single 11.02-11.41); steps from old maps 78 %, young 20 %, carried 2 %, none 0 %; disagreement median 0.008 m/s
+  5027634d8d: single 59.3 (54.2-65.4); consensus 58.4; path 10.36 m (single 10.38-10.67); steps from old maps 37 %, young 30 %, carried 32 %, none 1 %; disagreement median 0.016 m/s
+  77140aa721: single 11.7 (9.3-14.9); consensus 9.4; path 20.65 m (single 20.78-21.26); steps from old maps 94 %, young 6 %, carried 0 %, none 0 %; disagreement median 0.009 m/s
+  c4f26ee668: single 0.2 (0.2-0.3); consensus 0.2; path 0.19 m (single 0.19-0.20); steps from old maps 66 %, young 34 %, carried 0 %, none 0 %; disagreement median 0.000 m/s
+  9559250e9a: single 11.0 (10.1-11.9); consensus 10.5; path 9.56 m (single 9.47-9.66); steps from old maps 59 %, young 27 %, carried 14 %, none 0 %; disagreement median 0.003 m/s
+  1b44435d50: single 0.9 (0.6-1.3); consensus 0.9; path 0.33 m (single 0.32-0.34); steps from old maps 79 %, young 21 %, carried 0 %, none 0 %; disagreement median 0.001 m/s
+  76f5cdbb01: single 8.7 (8.0-9.4); consensus 8.4; path 6.53 m (single 6.43-6.55); steps from old maps 50 %, young 41 %, carried 9 %, none 0 %; disagreement median 0.005 m/s
+consensus of K = 5 runs per setting (b_std+b_fps15); single runs: their range; consensus path
+  74f9907916: single 33.9 (23.2-43.5); consensus 32.1; path 10.66 m (single 10.59-11.41); steps from old maps 88 %, young 11 %, carried 0 %, none 0 %; disagreement median 0.011 m/s
+  5027634d8d: single 77.4 (54.2-103.7); consensus 81.8; path 8.85 m (single 8.66-10.67); steps from old maps 41 %, young 49 %, carried 10 %, none 1 %; disagreement median 0.029 m/s
+  77140aa721: single 11.5 (9.3-14.9); consensus 8.5; path 20.49 m (single 20.78-21.55); steps from old maps 94 %, young 6 %, carried 0 %, none 0 %; disagreement median 0.012 m/s
+  c4f26ee668: single 0.2 (0.2-0.3); consensus 0.2; path 0.19 m (single 0.19-0.20); steps from old maps 66 %, young 34 %, carried 0 %, none 0 %; disagreement median 0.002 m/s
+  9559250e9a: single 9.5 (7.5-11.9); consensus 7.6; path 9.42 m (single 9.33-9.66); steps from old maps 70 %, young 23 %, carried 6 %, none 0 %; disagreement median 0.010 m/s
+  1b44435d50: single 0.9 (0.4-1.3); consensus 0.8; path 0.32 m (single 0.32-0.34); steps from old maps 76 %, young 24 %, carried 0 %, none 0 %; disagreement median 0.002 m/s
+  76f5cdbb01: single 8.4 (6.7-9.4); consensus 7.3; path 6.42 m (single 6.43-6.60); steps from old maps 70 %, young 25 %, carried 5 %, none 0 %; disagreement median 0.013 m/s
+
+## Disagreement against error, per second
+rank correlation per recording between disagreement (K runs) and the error of seed 20, per second
+  74f9907916:  K=2 +0.33 (52 s)  K=3 +0.39 (53 s)  K=5 +0.50 (53 s)
+  5027634d8d:  K=2 -0.12 (44 s)  K=3 -0.29 (43 s)  K=5 -0.27 (43 s)
+  77140aa721:  K=2 +0.24 (120 s)  K=3 +0.23 (124 s)  K=5 +0.23 (124 s)
+  9559250e9a:  K=2 +0.49 (24 s)  K=3 +0.44 (24 s)  K=5 +0.39 (24 s)
+  76f5cdbb01:  K=2 +0.61 (20 s)  K=3 +0.73 (20 s)  K=5 +0.51 (20 s)
+
+## 4f-2 (one size per run) and 4f-1 (cut where the runs agree)
+4f2: two seeds alternating every 8 s, shift joins, one size per run
+  b_std    74f9907916: own 40.3 (35.2-43.5); stitched 42.5, 39.2, 39.9; 1.012 (+-1.1 %); 1.003 (+-3.0 %); 1.002 (+-1.7 %) -> within
+  b_std    5027634d8d: own 95.4 (88.2-103.7); stitched 98.4, 94.3, 96.3; 1.026 (+-0.6 %); 0.895 (+-2.5 %); 1.071 (+-2.3 %) -> within
+  b_std    77140aa721: own 11.4 (10.0-12.8); stitched 13.0, 13.5, 13.7; 1.006 (+-3.4 %); 1.001 (+-4.1 %); 1.004 (+-3.8 %) -> OUTSIDE
+  b_std    c4f26ee668: own 0.2 (0.2-0.2); stitched 0.2, 0.2, 0.2; 1.003 (+-0.3 %); 0.969 (+-1.2 %); 1.005 (+-0.2 %) -> within
+  b_std    9559250e9a: own 8.1 (7.5-8.8); stitched 8.0, 9.0, 8.2; 1.010 (+-1.3 %); 1.008 (+-1.4 %); 0.991 (+-1.2 %) -> OUTSIDE
+  b_std    1b44435d50: own 0.8 (0.4-1.0); stitched 1.0, 0.9, 0.8; 1.012 (+-0.1 %); 1.066 (+-1.2 %); 0.972 (+-1.0 %) -> within
+  b_std    76f5cdbb01: own 8.1 (6.7-9.2); stitched 6.7, 8.3, 8.0; 0.999 (+-2.1 %); 0.997 (+-1.3 %); 1.003 (+-1.6 %) -> within
+  b_fps15  74f9907916: own 27.5 (23.2-30.7); stitched 23.8, 33.1, 23.8; 1.000 (+-2.7 %); 0.998 (+-1.7 %); 1.007 (+-3.3 %) -> OUTSIDE
+  b_fps15  5027634d8d: own 59.3 (54.2-65.4); stitched 55.4, 61.8, 64.9; 1.000 (+-3.6 %); 1.028 (+-5.3 %); 0.981 (+-5.4 %) -> within
+  b_fps15  77140aa721: own 11.7 (9.3-14.9); stitched 11.0, 10.3, 11.5; 0.997 (+-5.3 %); 1.006 (+-2.9 %); 0.993 (+-4.4 %) -> within
+  b_fps15  c4f26ee668: own 0.2 (0.2-0.3); stitched 0.3, 0.2, 0.2; 1.000; 1.000; 1.000 -> within
+  b_fps15  9559250e9a: own 11.0 (10.1-11.9); stitched 10.1, 10.5, 11.7; 0.999 (+-0.7 %); 1.007 (+-0.7 %); 1.001 (+-0.7 %) -> within
+  b_fps15  1b44435d50: own 0.9 (0.6-1.3); stitched 1.3, 0.7, 0.9; 1.011 (+-0.3 %); 1.011 (+-0.2 %); 0.946 (+-0.6 %) -> within
+  b_fps15  76f5cdbb01: own 8.7 (8.0-9.4); stitched 7.7, 10.6, 10.0; 0.990 (+-1.0 %); 1.017 (+-1.4 %); 1.018 (+-1.1 %) -> OUTSIDE
+4f1: two seeds alternating every 8 s, shift joins, cut where the runs agree
+  b_std    74f9907916: own 40.3 (35.2-43.5); stitched 43.3, 41.4, 41.8; 4 of 6 cuts moved, 2 kept for want of a place; 4 of 6 cuts moved, 2 kept for want of a place; 5 of 6 cuts moved, 1 kept for want of a place -> within
+  b_std    5027634d8d: own 95.4 (88.2-103.7); stitched 99.9, 88.9, 98.8; 2 of 5 cuts moved, 3 kept for want of a place; 1 of 5 cuts moved, 4 kept for want of a place; 2 of 5 cuts moved, 3 kept for want of a place -> within
+  b_std    77140aa721: own 11.4 (10.0-12.8); stitched 12.5, 14.2, 14.0; 14 of 15 cuts moved, 1 kept for want of a place; 14 of 15 cuts moved, 1 kept for want of a place; 14 of 15 cuts moved, 1 kept for want of a place -> OUTSIDE
+  b_std    c4f26ee668: own 0.2 (0.2-0.2); stitched 0.2, 0.2, 0.2; 0 of 0 cuts moved, 0 kept for want of a place; 0 of 0 cuts moved, 0 kept for want of a place; 0 of 0 cuts moved, 0 kept for want of a place -> within
+  b_std    9559250e9a: own 8.1 (7.5-8.8); stitched 7.9, 9.1, 8.3; 3 of 3 cuts moved, 0 kept for want of a place; 3 of 3 cuts moved, 0 kept for want of a place; 3 of 3 cuts moved, 0 kept for want of a place -> OUTSIDE
+  b_std    1b44435d50: own 0.8 (0.4-1.0); stitched 1.0, 0.9, 0.8; 0 of 0 cuts moved, 0 kept for want of a place; 0 of 0 cuts moved, 0 kept for want of a place; 0 of 0 cuts moved, 0 kept for want of a place -> within
+  b_std    76f5cdbb01: own 8.1 (6.7-9.2); stitched 6.7, 8.3, 8.4; 2 of 2 cuts moved, 0 kept for want of a place; 2 of 2 cuts moved, 0 kept for want of a place; 2 of 2 cuts moved, 0 kept for want of a place -> within
+  b_fps15  74f9907916: own 27.5 (23.2-30.7); stitched 22.6, 32.8, 25.9; 4 of 6 cuts moved, 2 kept for want of a place; 5 of 6 cuts moved, 1 kept for want of a place; 4 of 6 cuts moved, 2 kept for want of a place -> OUTSIDE
+  b_fps15  5027634d8d: own 59.3 (54.2-65.4); stitched 55.4, 63.8, 62.5; 3 of 5 cuts moved, 2 kept for want of a place; 3 of 5 cuts moved, 2 kept for want of a place; 2 of 5 cuts moved, 3 kept for want of a place -> within
+  b_fps15  77140aa721: own 11.7 (9.3-14.9); stitched 11.5, 10.5, 12.3; 14 of 15 cuts moved, 1 kept for want of a place; 14 of 15 cuts moved, 1 kept for want of a place; 14 of 15 cuts moved, 1 kept for want of a place -> within
+  b_fps15  c4f26ee668: own 0.2 (0.2-0.3); stitched 0.3, 0.2, 0.2; 0 of 0 cuts moved, 0 kept for want of a place; 0 of 0 cuts moved, 0 kept for want of a place; 0 of 0 cuts moved, 0 kept for want of a place -> within
+  b_fps15  9559250e9a: own 11.0 (10.1-11.9); stitched 10.1, 10.5, 12.1; 3 of 3 cuts moved, 0 kept for want of a place; 3 of 3 cuts moved, 0 kept for want of a place; 3 of 3 cuts moved, 0 kept for want of a place -> OUTSIDE
+  b_fps15  1b44435d50: own 0.9 (0.6-1.3); stitched 1.3, 0.7, 0.9; 0 of 0 cuts moved, 0 kept for want of a place; 0 of 0 cuts moved, 0 kept for want of a place; 0 of 0 cuts moved, 0 kept for want of a place -> within
+  b_fps15  76f5cdbb01: own 8.7 (8.0-9.4); stitched 8.3, 9.6, 9.0; 1 of 2 cuts moved, 1 kept for want of a place; 1 of 2 cuts moved, 1 kept for want of a place; 1 of 2 cuts moved, 1 kept for want of a place -> OUTSIDE

@@ -1,0 +1,12 @@
+== 74f9907916
+still: 10 of 1624 frames, 3 zero-velocity conditions (0 outside a map)
+== 5027634d8d
+still: 0 of 1114 frames, 0 zero-velocity conditions (0 outside a map)
+== 77140aa721
+still: 62 of 1694 frames, 15 zero-velocity conditions (0 outside a map)
+still: 62 of 2056 frames, 15 zero-velocity conditions (0 outside a map)
+still: 0 of 1566 frames, 0 zero-velocity conditions (0 outside a map)
+== 9559250e9a
+still: 28 of 766 frames, 5 zero-velocity conditions (0 outside a map)
+== 76f5cdbb01
+still: 0 of 645 frames, 0 zero-velocity conditions (0 outside a map)

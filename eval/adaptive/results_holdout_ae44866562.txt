@@ -1,0 +1,6 @@
+# held-out test (d), ae44866562, seeds 25-29, 1 Dec 2026 night (holdout.py)
+ae44866562: dim stretches (brightness under 30 over 1 s, at least 4 s): 79.7-94.2 s
+  every frame                29.5 cm (24.1-38.9), breaks 10
+  every second frame         35.2 cm (30.0-41.6), breaks 14
+  stitched by brightness     25.3 cm (22.2-32.2)
+per seed 25..29, cm: every frame 28.7 29.9 24.1 38.9 25.9 | every second frame 31.7 39.8 30.0 32.9 41.6 | stitched 22.2 26.9 22.2 23.0 32.2

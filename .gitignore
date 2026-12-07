@@ -13,7 +13,22 @@ dist/
 /eval/*
 !/eval/four_improvements/
 !/eval/settings_search/
+!/eval/rolling_shutter/
+!/eval/full_vs_live/
+!/eval/distortion/
+!/eval/still/
+!/eval/three_improvements/
+!/eval/triangulation_sweep/
+!/eval/guidance/
+!/eval/adaptive/
+!/eval/across_loss/
+!/eval/batch/
+!/eval/lidar/
 
 # Personal Claude Code files
 CLAUDE.local.md
 .claude/settings.local.json
+!/eval/ground_truth/
+!/eval/survey_candidates/
+!/eval/advio_lens/
+!/eval/exposure_delay/

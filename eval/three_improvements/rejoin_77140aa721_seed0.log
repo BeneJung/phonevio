@@ -1,0 +1,35 @@
+frame 16: orientation corrected by 0.51 deg over 0.53 s
+frame 16 (0.53 s): map segment 0 started from frame 0 with 57 points
+frame 708 (23.61 s): map lost, coasting
+frame 714: orientation corrected by 0.10 deg over 0.13 s
+frame 714 (23.81 s): map segment 1 started from frame 710 with 244 points
+frame 863 (28.78 s): map lost, coasting
+frame 871: orientation corrected by 0.01 deg over 0.17 s
+frame 871 (29.05 s): map segment 2 started from frame 866 with 98 points
+frame 1024 (34.15 s): map lost, coasting
+frame 1044: orientation corrected by 0.53 deg over 0.67 s
+frame 1044 (34.81 s): map segment 3 started from frame 1024 with 40 points
+frame 1439 (47.99 s): map lost, coasting
+frame 1567: orientation corrected by 0.21 deg over 4.50 s
+frame 1567 (52.49 s): map segment 4 started from frame 1439 with 69 points
+frame 3383 (117.78 s): map lost, coasting
+frame 3394 (118.15 s): map segment 5 started from frame 3383 with 70 points
+rejoin map 1 at 23.68 s (old map 0 ends 23.58 s, loss 0.10 s): 5 of 8 frames located in the old map (pairs: old points per A median 163, too few 0; of them in B's picture median 9; matches median 6, too few 33; too few fitting 1; misfit or turned 1); they lie too close together for a size (0.046 of the distance to the points)
+rejoin map 2 at 28.88 s (old map 1 ends 28.74 s, loss 0.13 s): 0 of 8 frames located in the old map (pairs: old points per A median 48, too few 0; of them in B's picture median 4; matches median 2, too few 48; too few fitting 0; misfit or turned 0)
+rejoin map 3 at 34.15 s (old map 2 ends 34.11 s, loss 0.03 s): 0 of 8 frames located in the old map (pairs: old points per A median 259, too few 0; of them in B's picture median 0; matches median 0, too few 48; too few fitting 0; misfit or turned 0)
+rejoin map 4 at 47.99 s (old map 3 ends 47.95 s, loss 0.03 s): 0 of 8 frames located in the old map (pairs: old points per A median 6, too few 48; of them in B's picture median nan; matches median nan, too few 0; too few fitting 0; misfit or turned 0)
+rejoin map 5 at 117.78 s (old map 4 ends 117.71 s, loss 0.07 s): 0 of 8 frames located in the old map (pairs: old points per A median 158, too few 0; of them in B's picture median 64; matches median 12, too few 46; too few fitting 1; misfit or turned 1)
+rejoin: 0 of 5 losses joined
+gap 23.58-23.68 s (0.10 s) bridged by the accelerometer: moved 0.029 m, end velocity off by 0.03 m/s (taken out)
+gap 28.74-28.88 s (0.13 s) bridged by the accelerometer: moved 0.021 m, end velocity off by 0.03 m/s (taken out)
+gap 34.11-34.15 s (0.03 s) bridged by the accelerometer: moved 0.006 m, end velocity off by 0.02 m/s (taken out)
+gap 47.95-47.99 s (0.03 s) bridged by the accelerometer: moved 0.000 m, end velocity off by 0.01 m/s (taken out)
+gap 28.74-28.88 s (0.13 s) bridged by the accelerometer: moved 0.021 m, end velocity off by 0.01 m/s (taken out)
+gap 34.11-34.15 s (0.03 s) bridged by the accelerometer: moved 0.007 m, end velocity off by 0.02 m/s (taken out)
+gap 47.95-47.99 s (0.03 s) bridged by the accelerometer: moved 0.000 m, end velocity off by 0.01 m/s (taken out)
+gap 117.71-117.78 s (0.07 s) bridged by the accelerometer: moved 0.022 m, end velocity off by 0.11 m/s (taken out)
+camera delay 21.14 ms (trusted; halves 20.26 and 21.72 ms, correlation 0.913, residual 0.0777 rad/s, 1798 pairs); used 21.14 ms
+start to end 0.745 m
+fitting points in all frames 326978, located frames 3595
+3600 frames at 240 rows; tracking 16.3 s (4.5 ms per frame), odometry and fit 2.18 s; path 21.53 m
+metres from alignment, maps 6, by vision 99.9 %, points 7744, keyframes 263, 2.18 s

@@ -1,0 +1,17 @@
+median deg against ARKit over located frames, per run: odometry | gyro + bias fitted to the odometry | gyro + oracle bias
+74f9907916 std  : odometry  5.63 | self-bias gyro  5.14 | oracle  0.66   per run: 5.9/5.8  7.8/5.5  4.8/3.2  5.6/4.7  5.0/5.1   bias off by 1723 deg/h
+74f9907916 fps15: odometry  3.57 | self-bias gyro  2.33 | oracle  0.66   per run: 4.6/3.7  4.2/3.2  3.2/1.5  3.6/2.3  3.1/1.5   bias off by 602 deg/h
+5027634d8d std  : odometry  8.92 | self-bias gyro  6.64 | oracle  0.74   per run: 7.5/6.5  7.9/5.6  21.4/18.7  10.3/7.8  8.9/6.6   bias off by 2834 deg/h
+5027634d8d fps15: odometry  2.03 | self-bias gyro  1.39 | oracle  0.69   per run: 2.0/1.8  2.2/1.8  1.7/1.4  1.2/0.8  2.0/1.4   bias off by 855 deg/h
+77140aa721 std  : odometry  2.15 | self-bias gyro  1.39 | oracle  0.59   per run: 2.7/2.4  2.2/1.4  2.7/1.6  1.5/1.2  2.0/1.2   bias off by 262 deg/h
+77140aa721 fps15: odometry  2.37 | self-bias gyro  1.68 | oracle  0.59   per run: 2.0/1.1  2.9/0.8  2.3/1.7  2.9/1.7  2.4/2.1   bias off by 253 deg/h
+c4f26ee668 std  : odometry  0.37 | self-bias gyro  0.35 | oracle  0.04   per run: 0.4/0.3  0.4/0.4  0.4/0.3  0.3/0.3  0.4/0.3   bias off by 1051 deg/h
+c4f26ee668 fps15: odometry  0.34 | self-bias gyro  0.30 | oracle  0.04   per run: 0.2/0.2  0.3/0.3  0.3/0.3  0.4/0.3  0.3/0.3   bias off by 939 deg/h
+9559250e9a std  : odometry  1.06 | self-bias gyro  0.81 | oracle  0.66   per run: 1.1/0.8  1.1/0.8  1.1/0.8  0.9/0.7  1.0/0.8   bias off by 415 deg/h
+9559250e9a fps15: odometry  1.14 | self-bias gyro  0.91 | oracle  0.65   per run: 1.1/0.9  1.1/0.9  1.3/1.0  1.1/0.9  1.2/0.9   bias off by 779 deg/h
+1b44435d50 std  : odometry  0.58 | self-bias gyro  0.59 | oracle  0.12   per run: 0.5/0.5  0.5/0.6  0.6/0.6  0.7/0.7  0.8/0.7   bias off by 1113 deg/h
+1b44435d50 fps15: odometry  0.39 | self-bias gyro  0.36 | oracle  0.12   per run: 0.4/0.4  0.4/0.4  0.4/0.4  0.4/0.4  0.4/0.3   bias off by 669 deg/h
+76f5cdbb01 std  : odometry  2.81 | self-bias gyro  2.45 | oracle  0.94   per run: 2.9/2.5  2.0/1.9  2.8/2.4  2.6/2.4  3.1/2.7   bias off by 1976 deg/h
+76f5cdbb01 fps15: odometry  2.84 | self-bias gyro  2.53 | oracle  0.92   per run: 3.2/3.0  2.7/2.3  2.8/2.5  3.0/2.8  2.6/2.2   bias off by 2170 deg/h
+ae44866562 std  : odometry  4.12 | self-bias gyro  2.68 | oracle  0.70   per run: 3.5/2.7  4.7/2.8  4.1/3.2  3.7/2.5  4.1/1.7   bias off by 500 deg/h
+ae44866562 fps15: odometry  5.99 | self-bias gyro  4.99 | oracle  0.70   per run: 5.6/4.0  6.0/5.0  5.2/4.5  6.5/5.8  6.9/5.3   bias off by 949 deg/h
