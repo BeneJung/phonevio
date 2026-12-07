@@ -202,7 +202,7 @@ def _load_csv_generation(root: Path) -> Recording:
     facing = pick("lens facing")
     if facing is not None and np.median(facing) == 0:  # CameraMetadata.LENS_FACING_FRONT
         warnings.append("Recorded with the front camera; the nominal extrinsics are for the "
-                        "rear camera. Use the rotation from `phone2vio selfcalib`.")
+                        "rear camera. Use the rotation from `phonevio selfcalib`.")
     offset, desc = _android_clock_offset_ns(root)
     rec.notes.append(desc)
     if offset is not None:

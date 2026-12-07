@@ -1,7 +1,7 @@
 """Switches for every optional pipeline feature, so each one can be measured on its own.
 
-`phone2vio run --off distortion,readout --on rs_correction` changes only those features; the
-set in use is written to features.json in the run folder. `phone2vio ablate` runs the
+`phonevio run --off distortion,readout --on rs_correction` changes only those features; the
+set in use is written to features.json in the run folder. `phonevio ablate` runs the
 pipeline once per switched feature and repeats ORB-SLAM3 on each variant.
 """
 

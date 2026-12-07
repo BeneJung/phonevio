@@ -10,7 +10,7 @@
                 front end here, e.g. those of the phone's tracker (the app's
                 scripts/track_dump)
 
-Every run directory needs euroc/ (written by `phone2vio run`). The reference is
+Every run directory needs euroc/ (written by `phonevio run`). The reference is
 euroc/reference_tum.txt (the phone's own tracker or ground truth) or, without it,
 f_inertial.txt (ORB-SLAM3 with the IMU). Tracks are computed once per recording and
 frontend setting and cached in the output folder.
@@ -67,7 +67,7 @@ def _reference(run: Path):
 
 
 def _ate(t, p, ref, with_scale):
-    from phone2vio.evaluate import umeyama
+    from phonevio.evaluate import umeyama
 
     tr, pr = ref
     m = (t >= tr[0]) & (t <= tr[-1])
@@ -79,9 +79,9 @@ def _ate(t, p, ref, with_scale):
 
 def one(run: Path, seed: int, vo_kw: dict, fe_kw: dict, out: Path,
         tracks_dir: Path | None = None) -> None:
-    from phone2vio.vio.frontend import FrontendConfig, FrontendResult, load_euroc, run_frontend
-    from phone2vio.vio.pipeline import run_own_vio
-    from phone2vio.vio.vo import VOConfig
+    from phonevio.vio.frontend import FrontendConfig, FrontendResult, load_euroc, run_frontend
+    from phonevio.vio.pipeline import run_own_vio
+    from phonevio.vio.vo import VOConfig
 
     target = out / f"{run.name}_{seed}.json"
     if target.is_file():
@@ -152,8 +152,8 @@ def main() -> None:
     ap.add_argument("--tracks-dir", type=Path)
     ap.add_argument("--one", nargs=2, metavar=("RUN", "SEED"), help=argparse.SUPPRESS)
     a = ap.parse_args()
-    from phone2vio.vio.frontend import FrontendConfig
-    from phone2vio.vio.vo import VOConfig
+    from phonevio.vio.frontend import FrontendConfig
+    from phonevio.vio.vo import VOConfig
 
     vo_kw, fe_kw = _typed(VOConfig, a.vo), _typed(FrontendConfig, a.frontend)
     assert {f.name for f in dataclasses.fields(VOConfig)} >= set(vo_kw)

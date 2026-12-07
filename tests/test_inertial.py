@@ -3,9 +3,9 @@
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-from phone2vio.vio.frontend import Sequence
-from phone2vio.vio.inertial import align
-from phone2vio.vio.vo import VOResult, refine_pose, refine_two_view
+from phonevio.vio.frontend import Sequence
+from phonevio.vio.inertial import align
+from phonevio.vio.vo import VOResult, refine_pose, refine_two_view
 
 
 def _motion(t):
@@ -101,7 +101,7 @@ def test_inertial_prior_carried_to_the_next_keyframe():
     """Marginalising the old keyframe: with bias and gravity known, an unknown velocity
     becomes as well known as the accelerometer and the two positions allow; a well known
     one stays well known; bias and gravity only widen by their random walk."""
-    from phone2vio.vio.vo import advance_inertial_prior
+    from phonevio.vio.vo import advance_inertial_prior
 
     dt, acc = 0.2, 0.03
     sig_p, sig_v = 0.5 * acc * dt**2 + 1e-3, acc * dt + 5e-3

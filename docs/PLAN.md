@@ -31,8 +31,8 @@ What the project description asks for, and where it lives in the repo:
 
 | Asked for | Our answer |
 |---|---|
-| Scripts that automate setup and deployment | `phone2vio doctor`, `setup`, `run` (processes everything new in `inbox/`), `receive` (upload page by QR code, in-browser recorder), `pull` |
-| Detecting problems and reporting them clearly | `phone2vio check` (recording) and `doctor` (computer); every failure has a hint |
+| Scripts that automate setup and deployment | `phonevio doctor`, `setup`, `run` (processes everything new in `inbox/`), `receive` (upload page by QR code, in-browser recorder), `pull` |
+| Detecting problems and reporting them clearly | `phonevio check` (recording) and `doctor` (computer); every failure has a hint |
 | Camera-IMU time synchronisation | Clock check + target-free offset estimation (`selfcalib`), applied during conversion |
 | Calibration | Intrinsics from app metadata; mounting rotation from `selfcalib`; Kalibr track as reference |
 | Rolling shutter | Readout time from metadata or estimated; documented limitation of ORB-SLAM3; VINS-Mono as stretch |
@@ -86,7 +86,7 @@ comes first.
   noise on our recordings.
 - Rolling shutter: show the readout-time estimate on real data, measure its effect on
   accuracy (slow vs. fast motion), evaluate compensation.
-- Keep `phone2vio run` working end to end; integrate the other packages; validate
+- Keep `phonevio run` working end to end; integrate the other packages; validate
   self-calibration against Kalibr (WP-C).
 
 ### WP-B Phones and recording
@@ -98,7 +98,7 @@ comes first.
 - Own `docs/RECORDING.md` and the device compatibility table.
 
 ### WP-C Kalibr reference calibration
-- `phone2vio kalibr`: export a ROS 1 bag (pure-Python `rosbags`), run Kalibr in Docker
+- `phonevio kalibr`: export a ROS 1 bag (pure-Python `rosbags`), run Kalibr in Docker
   (`prehensile/kalibr:arm64` on Apple Silicon, official image on x86), parse the result into
   `calibration.json`.
 - AprilGrid shown on a monitor; document the procedure and its pitfalls.

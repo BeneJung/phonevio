@@ -1,11 +1,11 @@
 import numpy as np
 import pytest
 
-from phone2vio.camera import R_IMU_CAM_REAR, intrinsics_from_metadata
-from phone2vio.checks import ERROR, run_checks, worst_level
-from phone2vio.importers import load_recording
-from phone2vio.selfcalib.gyro_visual import calibrate, extract_visual_motion
-from phone2vio.simulate import SimConfig, simulate
+from phonevio.camera import R_IMU_CAM_REAR, intrinsics_from_metadata
+from phonevio.checks import ERROR, run_checks, worst_level
+from phonevio.importers import load_recording
+from phonevio.selfcalib.gyro_visual import calibrate, extract_visual_motion
+from phonevio.simulate import SimConfig, simulate
 
 
 @pytest.fixture(scope="module")

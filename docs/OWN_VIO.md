@@ -1,6 +1,6 @@
 # Own visual-inertial odometry: development log
 
-This is the record of how the own pipeline in `src/phone2vio/vio/` was built: for every step
+This is the record of how the own pipeline in `src/phonevio/vio/` was built: for every step
 the question, the reasoning from first principles, what was measured, and what was decided.
 Negative results are kept, because they explain why the code looks the way it does.
 
@@ -77,7 +77,7 @@ Kept current: an item is struck from here when it is solved, with the section th
 19. `inertial=1` changed nothing in `final_check`, not followed up. `pathSide` and `pathSideWeak` (the balanced size fit, and the same only where few points fit) are in the code and off: the number of fitting points does not tell dark from bright.
 20. More recordings, with a marked start and end: seven cannot show a third candidate setting beyond chance, and without a measure of truth neither loop closing nor the size can be judged except against ARKit.
 
-**Decided on 1 Dec:** everything is committed; three repositories: `phone2vio` (this one), `phone2vio-ios` (the app, its own repository with Stray Scanner's history, no longer a GitHub fork; the fork `scanner` stays only for the pull request to StrayRobots) and `orbslam3-ios`. **Waiting for a decision:** which engine is the result of the project.
+**Decided on 1 Dec:** everything is committed; three repositories: `phonevio` (this one), `phonevio-ios` (the app, its own repository with Stray Scanner's history, no longer a GitHub fork; the fork `scanner` stays only for the pull request to StrayRobots) and `orbslam3-ios`. **Waiting for a decision:** which engine is the result of the project.
 
 ## Test set
 
@@ -564,7 +564,7 @@ default at the time of the measurement. The new default was run once more throug
     uv run python scripts/eval_own_vio.py loose --set inertial=0
 
 Five seeds on the eight recordings in `runs/`, results in `eval/<label>/summary.txt`.
-`phone2vio.vio.pipeline.run_euroc(<run>/euroc)` gives the trajectory of one recording.
+`phonevio.vio.pipeline.run_euroc(<run>/euroc)` gives the trajectory of one recording.
 The live guidance is checked with `app/StrayScanner/scripts/guidance_check` (build line in
 its `main.swift`).
 
@@ -688,9 +688,9 @@ the lock for the whole recording, and whether its reported intrinsics (per frame
 Target: install the app, record with hints that say in the moment when something is off,
 get the result. Two gaps closed.
 
-**The own odometry was not reachable.** `phone2vio run` meant ORB-SLAM3 in Docker (image
+**The own odometry was not reachable.** `phonevio run` meant ORB-SLAM3 in Docker (image
 build of 20-25 minutes); the own pipeline existed as a function and an evaluation script.
-Now `phone2vio run <recording> --engine own` (also `receive --engine own`) goes from the
+Now `phonevio run <recording> --engine own` (also `receive --engine own`) goes from the
 raw recording to plot and viewer with no Docker and no setup. Checked on the raw 17 Pro
 recording: 66 s in total for 26 s of video, 10.2 cm against the phone's tracker, the same
 as in the evaluation. The default engine is still `orbslam3`, by the standing decision
@@ -757,7 +757,7 @@ separate reconstruction step on top of the poses and is not part of this.
   percentile of point height, never above the path). Points further from the path than the
   98th percentile or 6 times the median distance are left out. No library, still one file.
   The page now also has a one-column layout for narrow screens.
-- `webrec/server.py`, `index.html`, `cli.py`: `phone2vio receive` serves the viewer of a
+- `webrec/server.py`, `index.html`, `cli.py`: `phonevio receive` serves the viewer of a
   finished run at `/viewer?id=...`, and the phone's upload page shows "Open the 3D view".
 
 **Checks.**
@@ -988,7 +988,7 @@ times as long per frame, and that time is not measured on a phone yet.
 
 **Next.**
 1. Install and record: `phone_vio/summary.json` then holds the times on the phone, and
-   `phone2vio run` on the same recording gives the Mac's result to compare with.
+   `phonevio run` on the same recording gives the Mac's result to compare with.
 2. Estimate the camera delay on the phone, as the Mac does (gyro against image motion).
 3. With time to spare on the phone: tracker at 480 rows.
 
@@ -1677,13 +1677,13 @@ shared by both passes; the full pass gives the same path as before on the split 
 recording (difference 0.000 cm).
 
 **Licence text in the app.** The info page said MIT and linked to Stray Robots. It now
-says the app is under the GPLv3, links to its source (github.com/BeneJung/scanner; since 1 Dec github.com/BeneJung/phone2vio-ios), to the
+says the app is under the GPLv3, links to its source (github.com/BeneJung/scanner; since 1 Dec github.com/BeneJung/phonevio-ios), to the
 licence text, Stray Scanner (MIT) and ORB-SLAM3 (GPLv3, with DBoW2 and g2o under BSD).
 Open for the App Store: the source behind the link must be the source of the version
 published, including what builds the ORB-SLAM3 framework (orbslam3-ios/, which is in no
 repository yet).
 
-**The pieces in the Mac pipeline** (`phone2vio run --preroll`, off by default). The
+**The pieces in the Mac pipeline** (`phonevio run --preroll`, off by default). The
 importer reads preroll/ (`Recording.preroll`), the EuRoC export writes the pieces' frames
 first (chosen by time, scaled to the export's size, none closer to the recording than the
 frame spacing) with their IMU merged in, and records where the recording starts

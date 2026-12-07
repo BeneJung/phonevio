@@ -1,4 +1,4 @@
-"""The receiver (`phone2vio receive`): a simulated phone talks to the real server over HTTP."""
+"""The receiver (`phonevio receive`): a simulated phone talks to the real server over HTTP."""
 
 import io
 import json
@@ -11,11 +11,11 @@ import cv2
 import numpy as np
 import pytest
 
-from phone2vio.calib import default_calibration
-from phone2vio.importers import load_recording
-from phone2vio.simulate import SimConfig, simulate
-from phone2vio.video import iter_frames, probe
-from phone2vio.webrec import Hub, start_servers
+from phonevio.calib import default_calibration
+from phonevio.importers import load_recording
+from phonevio.simulate import SimConfig, simulate
+from phonevio.video import iter_frames, probe
+from phonevio.webrec import Hub, start_servers
 
 def _free_port() -> int:
     with socket.socket() as s:
@@ -120,7 +120,7 @@ def test_upload_incomplete_is_explained(server):
 def test_inbox_accepts_folder_zip_and_loose_files(sim, tmp_path):
     import shutil
 
-    from phone2vio.cli import _inbox_sessions
+    from phonevio.cli import _inbox_sessions
 
     inbox = tmp_path / "inbox"
     assert _inbox_sessions(inbox) == []  # creates the folder

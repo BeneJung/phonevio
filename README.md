@@ -1,8 +1,8 @@
-# phone2vio
+# phonevio
 
 Record with your phone, run one command, see a VIO/SLAM trajectory.
 
-`phone2vio` takes a camera + IMU recording from a smartphone, checks it for everything that
+`phonevio` takes a camera + IMU recording from a smartphone, checks it for everything that
 usually makes visual-inertial odometry fail, calibrates what it can without a calibration
 target, converts the data, runs ORB-SLAM3 in Docker and plots the result. When something is
 wrong it says what and how to fix it.
@@ -32,11 +32,11 @@ You need [Docker](https://docs.docker.com/get-docker/) (running), [uv](https://d
 and git. macOS (Apple Silicon or Intel) and Linux; Windows through WSL2 is untested.
 
 ```bash
-git clone https://github.com/BeneJung/phone2vio.git phone2vio && cd phone2vio
+git clone https://github.com/BeneJung/phonevio.git phonevio && cd phonevio
 uv sync                      # Python environment, about 30 s
-uv run phone2vio doctor      # checks Docker, memory, disk, tools
-uv run phone2vio setup       # builds the ORB-SLAM3 image, once, 20-25 min on an M2 Pro
-uv run phone2vio demo        # downloads a public iPhone recording (55 MB) and runs everything
+uv run phonevio doctor      # checks Docker, memory, disk, tools
+uv run phonevio setup       # builds the ORB-SLAM3 image, once, 20-25 min on an M2 Pro
+uv run phonevio demo        # downloads a public iPhone recording (55 MB) and runs everything
 ```
 
 `demo` needs no phone. If it ends with a trajectory plot, your computer is ready.
@@ -70,7 +70,7 @@ alignment).
    | With LiDAR (Pro models) | Stray Scanner (open source, MIT) | [App Store](https://apps.apple.com/us/app/stray-scanner/id1557051662). Also logs ARKit's trajectory, so the result comes with an accuracy figure |
    | Without LiDAR | MARS Logger (open source) | Build [marslogger_ios](https://github.com/OSUPCVLab/marslogger_ios) with Xcode 16+ |
    | Any, with or without LiDAR | Our app (a fork of Stray Scanner) | Built with Xcode, see [The app](#the-app-everything-on-the-phone). Records without LiDAR, guides while recording, and also computes path and map on the phone |
-   | Any, nothing installed | The browser | `uv run phone2vio receive`, experimental, see below |
+   | Any, nothing installed | The browser | `uv run phonevio receive`, experimental, see below |
 
    Only open-source recording apps are part of this workflow.
 
@@ -81,7 +81,7 @@ alignment).
 3. **Run**
 
    ```bash
-   uv run phone2vio run
+   uv run phonevio run
    ```
 
    Every recording in `inbox/` that has no result yet is checked, calibrated and run, and the
@@ -92,9 +92,9 @@ counts, local and full trajectory on a time slider, everything embedded in the o
 `trajectory.png`, the trajectory in TUM format
 (`f_inertial.txt`), the converted EuRoC dataset, the calibration that was used and where
 each value came from (`euroc/calibration.json`), the ORB-SLAM3 log, and `timing.json`.
-A folder elsewhere: `uv run phone2vio run <folder>`. Android over USB: `uv run phone2vio pull`.
+A folder elsewhere: `uv run phonevio run <folder>`. Android over USB: `uv run phonevio pull`.
 
-**Without a cable or AirDrop:** `uv run phone2vio receive` shows a QR code; the phone opens
+**Without a cable or AirDrop:** `uv run phonevio receive` shows a QR code; the phone opens
 the page, uploads the recording, and the laptop runs it and sends the plot back to the phone.
 Phone and laptop must be on the same network (university Wi-Fi usually blocks this; use the
 phone's hotspot). The same page can record in the browser with no app at all. That part is
@@ -113,7 +113,7 @@ phone:
   and ORB-SLAM3 (built for iOS in the separate repository `orbslam3-ios`, GPLv3). Each has
   its own result page: path in metres, map, distance between start and end.
 - **Export:** path as TUM, EuRoC or KITTI, map as PLY, PCD or XYZ, z up; or the whole
-  recording for `phone2vio run` on the computer.
+  recording for `phonevio run` on the computer.
 
 ### Build and install (30-45 min the first time)
 
@@ -121,9 +121,9 @@ You need a Mac with Xcode 16 or later (built here with Xcode 27.2) and CMake
 (`brew install cmake`). The paths must not contain spaces.
 
 ```bash
-mkdir phone2vio-app && cd phone2vio-app
+mkdir phonevio-app && cd phonevio-app
 git clone https://github.com/BeneJung/orbslam3-ios.git orbslam3-ios
-git clone https://github.com/BeneJung/phone2vio-ios.git app/scanner
+git clone https://github.com/BeneJung/phonevio-ios.git app/scanner
 orbslam3-ios/scripts/build_all.sh      # ORB-SLAM3 and OpenCV for the phone, about 10 min
 open app/scanner/StrayScanner.xcworkspace
 ```
@@ -135,7 +135,7 @@ In Xcode:
 
 1. Click the project "StrayScanner" in the left column, target "StrayScanner", tab "Signing
    & Capabilities". Choose your Apple ID under "Team", and change "Bundle Identifier" to
-   something of your own (for example `com.<your name>.phone2vio`).
+   something of your own (for example `com.<your name>.phonevio`).
 2. Connect the iPhone by cable and choose it in the bar at the top. The first time the
    phone asks to trust the computer; on iOS 16 or later it also needs Developer Mode
    (Settings > Privacy & Security > Developer Mode, then restart).
@@ -152,7 +152,7 @@ In Xcode:
 3. Come back to where you started and stop. The result page shows the preview at once;
    the full result and ORB-SLAM3 follow by themselves (each roughly as long as the
    recording). "Ends 0.12 m from its start" is the drift of that loop.
-4. The arrow at the top exports. "Recording" gives the folder that `phone2vio run` reads
+4. The arrow at the top exports. "Recording" gives the folder that `phonevio run` reads
    (stage 2).
 
 Settings (the gear on the start page): whether the two computations start by themselves,
@@ -175,20 +175,20 @@ What was measured, on which recordings, and what is still untested on a phone:
 The checks end with one line for the four assumptions visual odometry rests on (VAMR
 lecture 1): illumination, static scene, texture, overlap.
 
-Single steps: `phone2vio check <session>`, `phone2vio selfcalib <session>`.
+Single steps: `phonevio check <session>`, `phonevio selfcalib <session>`.
 
 **Measuring drift.** Record a loop that ends at the start, then
-`uv run phone2vio run <session> --odometry`: with loop closure off, the start-to-end
+`uv run phonevio run <session> --odometry`: with loop closure off, the start-to-end
 distance is the odometry drift (visual odometry typically drifts 0.1-2 % of the distance
 travelled). ORB-SLAM3 is not deterministic, so for numbers in a report use
-`uv run phone2vio repeat runs/<session> -n 5 --odometry`, which runs it five times and
+`uv run phonevio repeat runs/<session> -n 5 --odometry`, which runs it five times and
 writes the median, the range and a boxplot to `runs/<session>/repeat-odometry/`.
 
 **Switching features on and off.** Every optional step has a switch, so each one can be
-measured on its own: `uv run phone2vio features` lists them with their defaults, and
-`uv run phone2vio run <session> --off distortion,readout --on rs_correction` changes only
+measured on its own: `uv run phonevio features` lists them with their defaults, and
+`uv run phonevio run <session> --off distortion,readout --on rs_correction` changes only
 those (the set in use is saved as `features.json` in the run folder).
-`uv run phone2vio ablate <session> -n 6` runs the defaults and then each feature switched
+`uv run phonevio ablate <session> -n 6` runs the defaults and then each feature switched
 alone, six ORB-SLAM3 runs per variant, and writes a table and a boxplot to
 `runs/<session>/ablation/`. A difference only counts if it is larger than the spread
 between runs of the same variant.
@@ -215,7 +215,7 @@ match the global-shutter images to 0.07 px (median; 8 px before).
 
 ## When something goes wrong
 
-Run `uv run phone2vio doctor` (computer) and `uv run phone2vio check <session>` (recording).
+Run `uv run phonevio doctor` (computer) and `uv run phonevio check <session>` (recording).
 Common cases:
 
 | Message | Meaning and fix |
@@ -223,7 +223,7 @@ Common cases:
 | Docker is not running | Start Docker Desktop and wait until it is ready |
 | The phone cannot open the address `receive` shows | Phone and laptop are not on the same network, or the network isolates devices: use the phone's hotspot. A firewall prompt on the laptop must be allowed |
 | These files are not a complete recording | The upload missed a file; the message lists what each app's session needs |
-| Build failed / compiler killed | Docker has too little memory: `phone2vio setup --jobs 1`, or raise Docker's memory limit to 8 GB |
+| Build failed / compiler killed | Docker has too little memory: `phonevio setup --jobs 1`, or raise Docker's memory limit to 8 GB |
 | Video has N frames but there are M timestamps | The video was re-encoded or trimmed, or belongs to another session |
 | Camera and IMU time ranges do not overlap | The phone stamps camera and IMU with different clocks |
 | Focal length varying (autofocus) | Tap to lock focus before recording |
@@ -252,10 +252,10 @@ Convention, same as Kalibr: `t_imu = t_cam + td`.
 ```bash
 uv sync --extra dev
 uv run pytest                                    # includes a simulated rolling-shutter recording
-uv run phone2vio simulate /tmp/sim --td-ms 30    # synthetic session with known ground truth
+uv run phonevio simulate /tmp/sim --td-ms 30    # synthetic session with known ground truth
 ```
 
-Layout: `src/phone2vio/importers` (one file per app or format), `checks.py`, `selfcalib/`, `export/`,
+Layout: `src/phonevio/importers` (one file per app or format), `checks.py`, `selfcalib/`, `export/`,
 `configs/`, `runners/`, `evaluate.py`, `doctor.py`, `webrec/` (server behind `receive`), `cli.py`; `docker/orbslam3`; `docs/`.
 Background and sources: [docs/RESEARCH.md](docs/RESEARCH.md).
 

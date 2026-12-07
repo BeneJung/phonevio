@@ -33,7 +33,7 @@ def _read_dict_csv(path: Path) -> dict[str, np.ndarray]:
 
 
 def _load_preroll(root: Path, first_frame_s: float, accel_factor: float) -> list[dict]:
-    """The pieces the phone2vio app kept from before the record button (preroll/000, ...):
+    """The pieces the phonevio app kept from before the record button (preroll/000, ...):
     each like a small recording (rgb.mp4, odometry.csv, imu.csv) with a smaller video."""
     pieces = []
     folder = root / "preroll"
@@ -77,7 +77,7 @@ def load_stray(root: Path, preroll: bool = False) -> Recording:
     imu_t = to_ns(imu["timestamp"])
     gyro = np.stack([imu["alpha_x"], imu["alpha_y"], imu["alpha_z"]], axis=1)
     if (root / "gyro.csv").is_file() and (root / "accel.csv").is_file():
-        # phone2vio recorder: both sensors with their own timestamps. The gyroscope sets the
+        # phonevio recorder: both sensors with their own timestamps. The gyroscope sets the
         # IMU timeline (time offset and rolling shutter depend on it); the accelerometer is
         # interpolated onto it.
         g, a = _read_dict_csv(root / "gyro.csv"), _read_dict_csv(root / "accel.csv")

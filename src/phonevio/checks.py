@@ -73,7 +73,7 @@ def check_video(rec: Recording, info: VideoInfo) -> list[Finding]:
             WARN, "portrait_stream",
             "The encoded frames are taller than wide, so the app rotated the image itself.",
             "The nominal camera-IMU rotation assumes sensor (landscape) orientation. Run "
-            "`phone2vio selfcalib` and use its rotation instead of the nominal one.",
+            "`phonevio selfcalib` and use its rotation instead of the nominal one.",
         ))
     return out
 
@@ -125,7 +125,7 @@ def check_timestamps(rec: Recording) -> list[Finding]:
             f"Camera and IMU time ranges do not overlap (apart by {abs(overlap):.1f} s): "
             "the two streams are on different clocks.",
             "On Android this happens when the camera timestamp source is not REALTIME. "
-            "`phone2vio selfcalib --search 0` cannot fix seconds-level offsets; align the "
+            "`phonevio selfcalib --search 0` cannot fix seconds-level offsets; align the "
             "streams with edge_epochs.txt or record with another phone.",
         ))
     else:
@@ -206,7 +206,7 @@ def check_camera_metadata(rec: Recording, info: VideoInfo) -> list[Finding]:
     out: list[Finding] = []
     if rec.fx is None:
         out.append(Finding(WARN, "no_intrinsics", "The app did not record camera intrinsics.",
-                           "Calibrate with Kalibr (`phone2vio kalibr`) or supply --fx/--fy."))
+                           "Calibrate with Kalibr (`phonevio kalibr`) or supply --fx/--fy."))
     else:
         fx = rec.fx[np.isfinite(rec.fx)]
         spread = float((fx.max() - fx.min()) / np.median(fx)) if fx.size else 0.0
@@ -244,7 +244,7 @@ def check_camera_metadata(rec: Recording, info: VideoInfo) -> list[Finding]:
     else:
         out.append(Finding(INFO, "rolling_shutter", "Rolling-shutter readout time not reported "
                            "by this platform; a default is assumed and can be estimated with "
-                           "`phone2vio selfcalib`."))
+                           "`phonevio selfcalib`."))
     return out
 
 

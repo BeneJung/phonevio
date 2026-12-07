@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
-IMAGE = "phone2vio/orbslam3"
+IMAGE = "phonevio/orbslam3"
 VOCAB = "/opt/ORB_SLAM3/Vocabulary/ORBvoc.txt"
 
 
@@ -54,7 +54,7 @@ def run_orbslam3(euroc: Path, settings: Path, out: Path, inertial: bool = True,
         # ORB-SLAM3 plays the sequence back in real time; allow a generous margin. It is also
         # known to hang on shutdown after a failed initialisation, hence the hard limit.
         timeout_s = int(90 + 0.1 * n_in)
-    container = f"phone2vio-{name}-{os.getpid()}"
+    container = f"phonevio-{name}-{os.getpid()}"
     cmd = ["docker", "run", "--rm", "--name", container, "-v", f"{euroc}:/data:ro", "-v", f"{out}:/out",
            "-v", f"{settings}:/settings.yaml:ro", "-w", "/out", image,
            binary, VOCAB, "/settings.yaml", "/data", "/data/timestamps.txt", name]
@@ -88,7 +88,7 @@ def run_orbslam3(euroc: Path, settings: Path, out: Path, inertial: bool = True,
                             "on shutdown when it never initialised).")
     elif rc == 125 or "Unable to find image" in text:
         res.problems.append(f"Docker image '{image}' is missing. Build it once with "
-                            "`phone2vio setup` (20-25 minutes).")
+                            "`phonevio setup` (20-25 minutes).")
     elif rc in (139, 134, -11, -6):
         res.problems.append("ORB-SLAM3 crashed (segmentation fault). This usually follows a "
                             "failed initialisation; see the log.")

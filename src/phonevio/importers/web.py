@@ -1,4 +1,4 @@
-"""Importer for sessions recorded in the phone's browser (`phone2vio receive`, /record page).
+"""Importer for sessions recorded in the phone's browser (`phonevio receive`, /record page).
 
 Folder layout written by the receiver:
     frames/000000.jpg ...   one JPEG per captured frame

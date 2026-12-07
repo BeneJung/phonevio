@@ -4,7 +4,7 @@
 <!-- One to five bullet points. Which files/modules, and why. -->
 
 ## How to test
-<!-- Exact commands, e.g. `uv run pytest tests/test_formats.py`, `uv run phone2vio run inbox/<session>` -->
+<!-- Exact commands, e.g. `uv run pytest tests/test_formats.py`, `uv run phonevio run inbox/<session>` -->
 
 ## What to understand for the report
 <!-- The idea behind the change in plain words, so every teammate can explain it

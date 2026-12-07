@@ -80,10 +80,10 @@ def setup(jobs: int = typer.Option(2, help="Compile jobs for ORB-SLAM3 (2.5 GB R
         console.print(f"[red]Dockerfile not found at {ctx}. Run from a git checkout.[/red]")
         raise typer.Exit(2)
     rc = subprocess.call(["docker", "build", "--build-arg", f"SLAM_JOBS={jobs}",
-                          "-t", "phone2vio/orbslam3", str(ctx)])
+                          "-t", "phonevio/orbslam3", str(ctx)])
     if rc != 0:
         console.print("[bold red]Build failed.[/bold red] If the compiler was killed, Docker ran "
-                      "out of memory: retry with `phone2vio setup --jobs 1` or give Docker more RAM.")
+                      "out of memory: retry with `phonevio setup --jobs 1` or give Docker more RAM.")
     raise typer.Exit(rc)
 
 
@@ -262,7 +262,7 @@ def run(session: Path = typer.Argument(None, help="Session folder. Without it, e
             False, help="Use IMU white noise measured while the phone lay still (inflated "
             "5x) instead of generic phone values. Same as --on static_noise."),
         on: str = typer.Option(None, "--on", help="Features to switch on, comma-separated "
-                               "(see `phone2vio features`)."),
+                               "(see `phonevio features`)."),
         off: str = typer.Option(None, "--off", help="Features to switch off, "
                                 "comma-separated."),
         readout_ms: float = typer.Option(None, help="Rolling-shutter readout time in ms, "
@@ -273,7 +273,7 @@ def run(session: Path = typer.Argument(None, help="Session folder. Without it, e
         engine: str = typer.Option("orbslam3", help="What computes the trajectory: orbslam3 "
                                    "(in Docker) or own (this project's odometry; needs no "
                                    "Docker and no setup)."),
-        preroll: bool = typer.Option(False, help="Put what the phone2vio app kept from "
+        preroll: bool = typer.Option(False, help="Put what the phonevio app kept from "
                                      "before the record button (preroll/) in front of the "
                                      "recording; results still start with the recording. Off: "
                                      "on the one recording tried it made the own odometry "
@@ -433,7 +433,7 @@ def _run_one(session: Path, out: Path | None, mono: bool, no_selfcalib: bool,
         raise typer.Exit(1)
     if engine != "own" and not image_available():
         console.print("[bold red]The ORB-SLAM3 image is not built.[/bold red] Run "
-                      "`phone2vio setup` first (`phone2vio doctor` checks everything).")
+                      "`phonevio setup` first (`phonevio doctor` checks everything).")
         raise typer.Exit(1)
 
     t0 = time.time()
@@ -613,7 +613,7 @@ def repeat(run_dir: Path = typer.Argument(..., help="Output folder of an earlier
     euroc, settings = run_dir / "euroc", run_dir / "orbslam3.yaml"
     if not (euroc / "timestamps.txt").is_file() or not settings.is_file():
         console.print(f"[bold red]{run_dir} has no converted recording.[/bold red] Run "
-                      "`phone2vio run <session>` first.", highlight=False)
+                      "`phonevio run <session>` first.", highlight=False)
         raise typer.Exit(2)
     if not docker_running():
         console.print("[bold red]Docker is not running.[/bold red]")
@@ -813,7 +813,7 @@ def receive(dest: Path = typer.Option(Path("inbox"), help="Where received record
     hub = Hub(dest)
     try:
         http_url, https_url, problems = start_servers(
-            hub, port, https_port, Path.home() / ".cache" / "phone2vio")
+            hub, port, https_port, Path.home() / ".cache" / "phonevio")
     except RuntimeError as e:
         console.print(f"[bold red]{e}[/bold red]", highlight=False)
         raise typer.Exit(1)
@@ -824,9 +824,9 @@ def receive(dest: Path = typer.Option(Path("inbox"), help="Where received record
                         "Start Docker Desktop.")
     elif not image_available():
         problems.append("The ORB-SLAM3 image is not built yet; recordings will be received but "
-                        "cannot run. Run `phone2vio setup` in another terminal.")
+                        "cannot run. Run `phonevio setup` in another terminal.")
 
-    console.rule("phone2vio is waiting for a recording")
+    console.rule("phonevio is waiting for a recording")
     segno.make(http_url, error="m").terminal(compact=True)  # prints the QR code
     console.print(f"  [bold]1. Upload:[/bold]  scan the code with the phone camera, or open "
                   f"[bold]{http_url}[/bold]\n"
@@ -906,7 +906,7 @@ def pull(dest: Path = typer.Option(Path("data"), help="Where to store sessions."
         for remote in (sessions if all_sessions else sessions[-1:]):
             local = pull_session(remote, dest)
             console.print(f"Pulled {remote} -> {local}", highlight=False)
-        console.print(f"Next: phone2vio run '{local}'", highlight=False)
+        console.print(f"Next: phonevio run '{local}'", highlight=False)
     except PullError as e:
         console.print(f"[bold red]{e}[/bold red]", highlight=False)
         raise typer.Exit(1)

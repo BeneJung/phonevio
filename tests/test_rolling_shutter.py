@@ -6,12 +6,12 @@ import cv2
 import numpy as np
 import pytest
 
-from phone2vio.camera import R_IMU_CAM_REAR, Pinhole
-from phone2vio.features import changed, defaults, resolve
-from phone2vio.importers import load_recording
-from phone2vio.rolling_shutter import RollingShutterCorrector
-from phone2vio.simulate import SimConfig, simulate
-from phone2vio.video import iter_frames
+from phonevio.camera import R_IMU_CAM_REAR, Pinhole
+from phonevio.features import changed, defaults, resolve
+from phonevio.importers import load_recording
+from phonevio.rolling_shutter import RollingShutterCorrector
+from phonevio.simulate import SimConfig, simulate
+from phonevio.video import iter_frames
 
 RO, TD = 0.030, 0.012
 
@@ -67,9 +67,9 @@ def test_correction_matches_global_shutter(rs_gs):
 
 
 def test_export_with_rs_correction(rs_gs, tmp_path):
-    from phone2vio.calib import default_calibration
-    from phone2vio.export.euroc import export_euroc
-    from phone2vio.video import probe
+    from phonevio.calib import default_calibration
+    from phonevio.export.euroc import export_euroc
+    from phonevio.video import probe
     rs, _ = rs_gs
     info = probe(rs.video)
     calib = default_calibration(rs, info)

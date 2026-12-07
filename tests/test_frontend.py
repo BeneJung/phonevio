@@ -1,7 +1,7 @@
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-from phone2vio.vio.frontend import GyroRotation, two_point_ransac
+from phonevio.vio.frontend import GyroRotation, two_point_ransac
 
 
 def test_gyro_rotation_constant_rate():

@@ -1,5 +1,5 @@
 # ORB-SLAM3, headless, for linux/arm64 and linux/amd64. No ROS.
-#   docker build -t phone2vio/orbslam3 docker/orbslam3
+#   docker build -t phonevio/orbslam3 docker/orbslam3
 FROM ubuntu:22.04 AS build
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \

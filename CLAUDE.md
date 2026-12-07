@@ -1,4 +1,4 @@
-# phone2vio – notes for Claude Code
+# phonevio – notes for Claude Code
 
 Goal: phone recording + one command → VIO trajectory on screen (VAMR mini-project 2026).
 What we build and when: `docs/PLAN.md`. How the team works: `docs/WORKFLOW.md`.
@@ -12,12 +12,12 @@ is working on, what blocks them and what they found.
 uv sync --extra dev          # environment incl. pytest and ruff (plain `uv sync` removes them)
 uv run pytest                # all tests, ~15 s; uses simulated recordings, no phone needed
 uv run ruff check .          # lint; CI runs exactly this and pytest
-uv run phone2vio doctor      # checks Docker, memory, disk, tools
+uv run phonevio doctor      # checks Docker, memory, disk, tools
 ```
 
 ## Coding conventions (as in the existing code)
 
-- Layout: `src/phone2vio/` with one importer per app/format in `importers/`, tests in `tests/`.
+- Layout: `src/phonevio/` with one importer per app/format in `importers/`, tests in `tests/`.
   Importers turn every format into the same `Recording` (`recording.py`).
 - Every module starts with a docstring saying what it is for, then
   `from __future__ import annotations`; type hints on function signatures (`X | None`).
@@ -30,7 +30,7 @@ uv run phone2vio doctor      # checks Docker, memory, disk, tools
 - Problems found in a recording are reported as a `Finding` with a plain-language message and a
   hint on how to fix it, not as a bare exception.
 - CLI commands live in `cli.py` (typer); terminal output uses rich.
-- Tests run without a phone or Docker: they build data with `phone2vio.simulate`.
+- Tests run without a phone or Docker: they build data with `phonevio.simulate`.
 
 ## Workflow rules
 

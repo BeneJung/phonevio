@@ -6,10 +6,10 @@ import shutil
 import numpy as np
 import pytest
 
-from phone2vio.checks import ERROR, run_checks
-from phone2vio.importers import UnknownFormatError, load_recording
-from phone2vio.importers.mars import G0
-from phone2vio.simulate import SimConfig, simulate
+from phonevio.checks import ERROR, run_checks
+from phonevio.importers import UnknownFormatError, load_recording
+from phonevio.importers.mars import G0
+from phonevio.simulate import SimConfig, simulate
 
 
 @pytest.fixture(scope="module")
@@ -94,7 +94,7 @@ def test_ios_arkit_generation(legacy, tmp_path):
     assert rec.intrinsics_size == (1920, 1440)
     assert np.allclose(rec.ref_poses[5, 1:4], [0.05, 2.0, 3.0])
     # Intrinsics given for 1920x1440 must be rescaled to the 640x480 video.
-    from phone2vio.camera import intrinsics_from_metadata
+    from phonevio.camera import intrinsics_from_metadata
     _, info = run_checks(rec, decode=False)
     cam = intrinsics_from_metadata(rec, info)
     assert abs(cam.fx - 1000 / 3) < 0.01 and abs(cam.cx - 319.5) < 0.01

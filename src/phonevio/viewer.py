@@ -118,7 +118,7 @@ def build_viewer(out_dir: Path, traj: Path, euroc: Path, reference: Path | None 
 
 
 _TEMPLATE = r"""<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>phone2vio viewer</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>phonevio viewer</title>
 <style>
 body{font:14px system-ui,sans-serif;margin:16px;background:#fafafa;color:#222}
 h1{font-size:17px;margin:0 0 4px}.sub{color:#666;margin-bottom:10px}
@@ -146,7 +146,7 @@ input[type=range]{flex:1}button{font:inherit;padding:3px 12px}
 <script>
 const D=/*DATA*/null;
 const A=D.axes,L="xyz";
-document.getElementById("title").textContent=D.title||"phone2vio run";
+document.getElementById("title").textContent=D.title||"phonevio run";
 document.getElementById("sub").textContent=(D.ref?"grey: phone tracker (reference), ":"")+
  "blue: estimate. Axes "+L[A[0]]+" / "+L[A[1]]+" in "+D.unit+".";
 const sl=document.getElementById("slider");sl.max=D.frames.t.length-1;

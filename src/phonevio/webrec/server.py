@@ -5,7 +5,7 @@ certificate, serves the in-browser recorder, because browsers only hand out came
 sensors to secure pages.
 
 Only the standard library is used. The server binds to the local network and accepts files
-from anyone who can reach it, so it runs only while `phone2vio receive` is open.
+from anyone who can reach it, so it runs only while `phonevio receive` is open.
 """
 
 from __future__ import annotations
@@ -53,7 +53,7 @@ def make_certificate(ip: str, cache: Path) -> tuple[Path, Path] | None:
     if not shutil.which("openssl"):
         return None
     cmd = ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "365",
-           "-keyout", str(key), "-out", str(crt), "-subj", "/CN=phone2vio",
+           "-keyout", str(key), "-out", str(crt), "-subj", "/CN=phonevio",
            "-addext", f"subjectAltName=IP:{ip},DNS:localhost"]
     try:
         ok = subprocess.run(cmd, capture_output=True, timeout=60).returncode == 0
@@ -328,7 +328,7 @@ def start_servers(hub: Hub, port: int, https_port: int, cert_cache: Path
     try:
         serve(port, None)
     except OSError as e:
-        raise RuntimeError(f"Port {port} is in use ({e}). Is another `phone2vio receive` running? "
+        raise RuntimeError(f"Port {port} is in use ({e}). Is another `phonevio receive` running? "
                            "Choose another with --port.") from e
     https_url = None
     pair = make_certificate(ip, cert_cache)

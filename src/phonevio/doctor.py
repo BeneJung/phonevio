@@ -65,7 +65,7 @@ def run_doctor(workdir: Path) -> list[Finding]:
                 out.append(Finding(OK, "image", f"Image {IMAGE} is built."))
             else:
                 out.append(Finding(WARN, "image", f"Image {IMAGE} is not built yet.",
-                                   "Run `phone2vio setup` once (20-25 minutes)."))
+                                   "Run `phonevio setup` once (20-25 minutes)."))
 
     free_gb = shutil.disk_usage(workdir).free / 2**30
     out.append(Finding(OK if free_gb > 10 else WARN, "disk", f"{free_gb:.0f} GB free disk space.",
@@ -82,7 +82,7 @@ def run_doctor(workdir: Path) -> list[Finding]:
             out.append(Finding(OK, "adb", f"Android phone connected ({devs[0].split()[0]})."))
         else:
             out.append(Finding(INFO, "adb", "adb found, no Android phone connected "
-                               "(only needed for `phone2vio pull`)."))
+                               "(only needed for `phonevio pull`)."))
     else:
         out.append(Finding(INFO, "adb", "adb not found (only needed to pull recordings from "
                            "Android over USB)."))

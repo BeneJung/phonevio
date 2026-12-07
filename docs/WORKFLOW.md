@@ -58,7 +58,7 @@ add those once we see a task repeating.
 | Automatic checks (CI) | On every PR, GitHub runs `ruff` and `pytest` | A broken PR can't be merged by accident |
 | Claude Code hooks | Scripts in the shared `.claude/settings.json` that format the code after every edit Claude makes and run the tests before Claude says it is done | Claude catches its own mistakes before we see them; all four setups behave the same |
 | PR and issue templates | GitHub pre-fills every PR description and offers a pain-point form (command, error, phone, machine, time lost) | Logging a problem takes 30 seconds; the pain log stays usable for the report |
-| Prebuilt Docker image | GitHub Actions builds and publishes the ORB-SLAM3 image, so `phone2vio setup` becomes a download (planned in WP-D) | Faster setup for graders and teammates; a regular clean-machine test |
+| Prebuilt Docker image | GitHub Actions builds and publishes the ORB-SLAM3 image, so `phonevio setup` becomes a download (planned in WP-D) | Faster setup for graders and teammates; a regular clean-machine test |
 
 ## 6. Pain log and data
 

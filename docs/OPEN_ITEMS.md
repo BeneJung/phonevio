@@ -59,7 +59,7 @@ An item is removed here when it is solved.
 ## What the grade depends on
 
 13. Decision by the user: which engine is the result of the project. (Done on 1 Dec: commits,
-    the repositories `phone2vio-ios` and `orbslam3-ios`, the links in the READMEs.)
+    the repositories `phonevio-ios` and `orbslam3-ios`, the links in the READMEs.)
 14. The README walk-through against the current build (Titus reproduces from it), and the
     report (from `OWN_VIO.md` and `orbslam3-ios/README.md`).
 
