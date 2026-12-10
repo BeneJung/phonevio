@@ -69,7 +69,10 @@ with the section that did it.
       `ORBSLAM3_GAPS.md`, "Rules for code taken from ORB-SLAM3"). Decided 8 Dec: the ORB-SLAM3
       authors are asked for an additional permission for app stores (GPLv3 section 7); the Swift
       port alone is public under GPLv3 (https://github.com/BeneJung/orbslam3-swift). The app goes
-      into the App Store with ORB-SLAM3 only if they agree.
+      into the App Store with ORB-SLAM3 only if they agree. **10 Dec: they declined**, so no App
+      Store or TestFlight with the ORB-SLAM3 port. The team installs the app directly from Xcode
+      (each iPhone on the Mac by cable, Developer Mode on; with the free personal team the app runs
+      7 days and at most 3 such apps fit on one phone).
     - The app's repository stays private until after the hand-in (4 Jan 2027), then it becomes
       public under GPLv3 (the team agrees first).
 12. **Stray Scanner parts only where they are the best choice** (credited in About), our own
