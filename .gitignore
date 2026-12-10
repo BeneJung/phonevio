@@ -23,6 +23,7 @@ dist/
 !/eval/adaptive/
 !/eval/across_loss/
 !/eval/batch/
+!/eval/bench/
 !/eval/lidar/
 
 # Personal Claude Code files

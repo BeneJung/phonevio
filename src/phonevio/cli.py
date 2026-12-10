@@ -917,5 +917,106 @@ def pull(dest: Path = typer.Option(Path("data"), help="Where to store sessions."
         raise typer.Exit(1)
 
 
+bench_app = typer.Typer(no_args_is_help=True,
+                        help="Our VIO against ORB-SLAM3 on the same sequences "
+                             "(docs/OUR_VIO_VS_ORBSLAM3_PLAN.md, step 0).")
+app.add_typer(bench_app, name="bench")
+_BENCH_SETS = REPO / "eval" / "bench" / "sets.yaml"
+
+
+def _bench_selection(set_name: str, only: str | None, methods: str, manifest: Path,
+                     root: Path | None):
+    from . import bench
+    seqs, sets = bench.load_sets(manifest, root)
+    if set_name not in sets:
+        console.print(f"[bold red]No set {set_name}[/bold red] in {manifest}: "
+                      f"{', '.join(sets)}", highlight=False)
+        raise typer.Exit(2)
+    names = [n for n in sets[set_name] if not only or n in only.split(",")]
+    chosen = [m.strip() for m in methods.split(",") if m.strip()]
+    unknown = [m for m in chosen if m not in bench.METHODS]
+    if unknown:
+        console.print(f"[bold red]Unknown methods {unknown}[/bold red]; "
+                      f"known: {', '.join(bench.METHODS)}", highlight=False)
+        raise typer.Exit(2)
+    return [seqs[n] for n in names], chosen
+
+
+@bench_app.command("run")
+def bench_run(
+        out: Path = typer.Argument(..., help="Output folder; finished runs in it are kept."),
+        set_name: str = typer.Option("quick", "--set", help="Set of eval/bench/sets.yaml."),
+        only: str = typer.Option(None, help="Only these sequences of the set, comma separated."),
+        methods: str = typer.Option("live,pass,port,cpp", help="Comma separated."),
+        seeds: int = typer.Option(5, help="Seeds of live and pass, runs of the C++."),
+        parallel: int = typer.Option(2, help="Jobs at a time (3-4 heavy jobs machine-wide)."),
+        voc: Path = typer.Option(None, help="ORB vocabulary for the port "
+                                 "(default: app/PhoneVIO/vocabulary/ORBvoc.bin)."),
+        cpp: str = typer.Option(None, help="Command of a C++ run, with {export}, {settings}, "
+                                "{work}; default: the Docker image of docker/orbslam3."),
+        bin_dir: Path = typer.Option(None, help="Where the Swift checks are built "
+                                     "(default: <out>/bin)."),
+        manifest: Path = typer.Option(_BENCH_SETS, help="Sets and sequences."),
+        root: Path = typer.Option(None, help="Folder of the sequences (default: code/runs or "
+                                  "PHONEVIO_BENCH_ROOT).")):
+    """Run the methods on a set of sequences, then score them (as `bench score`)."""
+    from . import bench
+    seqs, chosen = _bench_selection(set_name, only, methods, manifest, root)
+    out.mkdir(parents=True, exist_ok=True)
+    jobs, skipped = bench.plan_jobs(seqs, chosen, seeds, out)
+    for s in skipped:
+        console.print(f"[yellow]skipped[/yellow] {s}", highlight=False)
+    voc = voc or bench.APP / "vocabulary" / "ORBvoc.bin"
+    if any(j.method == "port" for j in jobs) and not voc.is_file():
+        console.print(f"[bold red]No vocabulary at {voc}[/bold red]: run "
+                      "app/PhoneVIO/scripts/make_vocabulary/build.sh", highlight=False)
+        raise typer.Exit(2)
+    tools = bench.build_tools(bin_dir or out / "bin", sorted({j.method for j in jobs}))
+    done = [0]
+
+    def progress(job, meta):
+        done[0] += 1
+        mark = "[green]ok[/green]" if meta["exit"] == 0 else f"[red]exit {meta['exit']}[/red]"
+        console.print(f"{done[0]}/{len(jobs)} {job.seq.name} {job.method} run{job.run} {mark} "
+                      f"{meta['wall_s']:.0f} s", highlight=False)
+
+    bench.run_all(jobs, tools, voc, cpp, parallel, progress)
+    bench_score(out, set_name, only, methods, None, manifest, root)
+
+
+@bench_app.command("score")
+def bench_score(
+        out: Path = typer.Argument(..., help="Output folder of `bench run`."),
+        set_name: str = typer.Option("quick", "--set", help="Set of eval/bench/sets.yaml."),
+        only: str = typer.Option(None, help="Only these sequences, comma separated."),
+        methods: str = typer.Option("live,pass,port,cpp", help="Comma separated."),
+        baseline: Path = typer.Option(None, help="scores.json of an earlier run: the gate "
+                                      "fails if a sequence got worse beyond its spread."),
+        manifest: Path = typer.Option(_BENCH_SETS, help="Sets and sequences."),
+        root: Path = typer.Option(None, help="Folder of the sequences.")):
+    """Score the runs of an output folder: scores.json and table.md."""
+    from . import bench
+    seqs, chosen = _bench_selection(set_name, only, methods, manifest, root)
+    scores = bench.score_all(seqs, chosen, out)
+    text = bench.table(scores, chosen)
+    (out / "table.md").write_text(text)
+    console.print(text, highlight=False, markup=False)
+    if baseline:
+        rows = bench.compare(scores, json.loads(baseline.read_text()))
+        (out / "gate.json").write_text(json.dumps(rows, indent=1) + "\n")
+        worse = [r for r in rows if r["verdict"] == "worse"]
+        for r in rows:
+            if r["verdict"] != "level":
+                colour = "red" if r["verdict"] == "worse" else "green"
+                console.print(f"[{colour}]{r['verdict']}[/{colour}] {r['sequence']} "
+                              f"{r['method']}: {r['new']} cm against {r['base_median']} "
+                              f"(range {r['base_range'][0]}-{r['base_range'][1]})",
+                              highlight=False)
+        console.print(f"GATE: {'FAILED, ' + str(len(worse)) + ' worse' if worse else 'PASSED'}",
+                      highlight=False)
+        if worse:
+            raise typer.Exit(1)
+
+
 if __name__ == "__main__":
     app()

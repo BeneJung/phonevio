@@ -28,8 +28,10 @@ RUN sed -i 's/++11/++14/g' CMakeLists.txt Thirdparty/DBoW2/CMakeLists.txt Thirdp
  && sed -i 's/ -march=native//g' CMakeLists.txt Thirdparty/DBoW2/CMakeLists.txt Thirdparty/g2o/CMakeLists.txt \
  && sed -i 's/System::IMU_MONOCULAR, *true/System::IMU_MONOCULAR, false/' Examples/Monocular-Inertial/mono_inertial_euroc.cc \
  && sed -i 's/System::MONOCULAR, *true/System::MONOCULAR, false/' Examples/Monocular/mono_euroc.cc \
+ && sed -i 's/System::IMU_MONOCULAR, *true/System::IMU_MONOCULAR, false/' Examples/Monocular-Inertial/mono_inertial_tum_vi.cc \
  && grep -q 'IMU_MONOCULAR, false' Examples/Monocular-Inertial/mono_inertial_euroc.cc \
- && grep -q 'MONOCULAR, false' Examples/Monocular/mono_euroc.cc
+ && grep -q 'MONOCULAR, false' Examples/Monocular/mono_euroc.cc \
+ && grep -q 'IMU_MONOCULAR, false' Examples/Monocular-Inertial/mono_inertial_tum_vi.cc
 RUN for d in DBoW2 g2o Sophus; do \
       cmake -S Thirdparty/$d -B Thirdparty/$d/build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTS=OFF -DBUILD_EXAMPLES=OFF \
       && cmake --build Thirdparty/$d/build -j${JOBS} || exit 1; done
@@ -38,7 +40,7 @@ RUN for d in DBoW2 g2o Sophus; do \
 ARG SLAM_JOBS=2
 RUN cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
  && cmake --build build -j${SLAM_JOBS} --target ORB_SLAM3 \
- && cmake --build build -j${SLAM_JOBS} --target mono_inertial_euroc mono_euroc
+ && cmake --build build -j${SLAM_JOBS} --target mono_inertial_euroc mono_euroc mono_inertial_tum_vi
 RUN cd Vocabulary && tar -xf ORBvoc.txt.tar.gz && rm ORBvoc.txt.tar.gz
 
 FROM ubuntu:22.04
@@ -55,5 +57,6 @@ COPY --from=build /opt/ORB_SLAM3/Thirdparty/g2o/lib/ /opt/ORB_SLAM3/Thirdparty/g
 COPY --from=build /opt/ORB_SLAM3/Vocabulary/ORBvoc.txt /opt/ORB_SLAM3/Vocabulary/ORBvoc.txt
 COPY --from=build /opt/ORB_SLAM3/Examples/Monocular-Inertial/mono_inertial_euroc /usr/local/bin/
 COPY --from=build /opt/ORB_SLAM3/Examples/Monocular/mono_euroc /usr/local/bin/
+COPY --from=build /opt/ORB_SLAM3/Examples/Monocular-Inertial/mono_inertial_tum_vi /usr/local/bin/
 RUN ldconfig
 WORKDIR /work

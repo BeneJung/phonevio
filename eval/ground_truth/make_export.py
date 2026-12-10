@@ -14,6 +14,7 @@ The Swift checks (`live_check`, `vio_check`) read our export: `mav0/cam0/data/<n
   camera path; time in s on the shifted clock.
 
 usage: uv run python -I eval/ground_truth/make_export.py <ASL sequence folder> <out folder>
+       [<ORB-SLAM3 settings, for TUM-VI>]
 """
 
 from __future__ import annotations
@@ -43,13 +44,31 @@ def _quat_to_R(w: float, x: float, y: float, z: float) -> np.ndarray:
         [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
 
 
-def make_export(seq: Path, out: Path) -> None:
+def _settings_value(text: str, key: str) -> float:
+    return float(text.split(key + ":")[1].split("\n")[0].split("#")[0])
+
+
+def make_export(seq: Path, out: Path, settings: Path | None = None) -> None:
+    """`settings`: ORB-SLAM3's settings of the sequence, for datasets without `sensor.yaml`
+    (TUM-VI: `Examples/Monocular-Inertial/TUM-VI.yaml`, KannalaBrandt8 and `IMU.T_b_c1`).
+    The fisheye goes to `calibration.json` as `fisheye` (k1..k4); `distortion` stays zero."""
     mav = seq / "mav0"
-    text = (mav / "cam0" / "sensor.yaml").read_text()
-    T_bc = _yaml_matrix(text, "T_BS").reshape(4, 4)
-    fu, fv, cu, cv = _yaml_list(text, "intrinsics")
-    dist = _yaml_list(text, "distortion_coefficients")
-    width, height = (int(v) for v in _yaml_list(text, "resolution"))
+    fisheye = None
+    if (mav / "cam0" / "sensor.yaml").is_file():
+        text = (mav / "cam0" / "sensor.yaml").read_text()
+        T_bc = _yaml_matrix(text, "T_BS").reshape(4, 4)
+        fu, fv, cu, cv = _yaml_list(text, "intrinsics")
+        dist = _yaml_list(text, "distortion_coefficients")
+        width, height = (int(v) for v in _yaml_list(text, "resolution"))
+    else:
+        if settings is None:
+            raise SystemExit(f"{seq} has no cam0/sensor.yaml: give ORB-SLAM3's settings file")
+        text = settings.read_text()
+        T_bc = _yaml_matrix(text, "IMU.T_b_c1").reshape(4, 4)
+        fu, fv, cu, cv = (_settings_value(text, f"Camera1.{n}") for n in ("fx", "fy", "cx", "cy"))
+        fisheye = [_settings_value(text, f"Camera1.k{i}") for i in (1, 2, 3, 4)]
+        dist = [0.0, 0.0, 0.0, 0.0]
+        width, height = (int(_settings_value(text, f"Camera.{n}")) for n in ("width", "height"))
 
     imu = np.loadtxt(mav / "imu0" / "data.csv", delimiter=",", comments="#", ndmin=2)
     t0 = int(imu[0, 0]) // 1_000_000_000 * 1_000_000_000  # whole seconds, so the shift is exact
@@ -73,8 +92,10 @@ def make_export(seq: Path, out: Path) -> None:
     (out / "mav0" / "imu0" / "data.csv").write_text(
         head + "\n" + "".join(f"{int(a) - t0},{b}\n" for a, b in rows))
 
-    gt = np.loadtxt(mav / "state_groundtruth_estimate0" / "data.csv", delimiter=",",
-                    comments="#", ndmin=2)
+    gt_file = mav / "state_groundtruth_estimate0" / "data.csv"
+    if not gt_file.is_file():
+        gt_file = mav / "mocap0" / "data.csv"  # TUM-VI
+    gt = np.loadtxt(gt_file, delimiter=",", comments="#", ndmin=2)
     ref = []
     for row in gt:
         R_wb = _quat_to_R(*row[4:8])
@@ -96,10 +117,18 @@ def make_export(seq: Path, out: Path) -> None:
                       "gyro_walk": 1.9393e-05, "accel_walk": 3.0e-3},
         "provenance": {"all": f"EuRoC {seq.name} (ASL format), shifted by {t0} ns"},
     }
+    if fisheye is not None:
+        calib["fisheye"] = fisheye
+        calib["camera"]["source"] = f"{settings.name} (ORB-SLAM3 settings) for {seq.name}"
+        calib["imu_noise"] = {k: _settings_value(text, f"IMU.{n}") for k, n in (
+            ("gyro_noise", "NoiseGyro"), ("accel_noise", "NoiseAcc"),
+            ("gyro_walk", "GyroWalk"), ("accel_walk", "AccWalk"))}
+        calib["provenance"] = {"all": f"TUM-VI {seq.name} (ASL format), shifted by {t0} ns"}
     (out / "calibration.json").write_text(json.dumps(calib, indent=2) + "\n")
     print(f"{seq.name}: {len(cams)} images, {len(rows)} IMU samples, {len(ref)} ground-truth "
           f"poses, shift {t0} ns -> {out}")
 
 
 if __name__ == "__main__":
-    make_export(Path(sys.argv[1]), Path(sys.argv[2]))
+    make_export(Path(sys.argv[1]), Path(sys.argv[2]),
+                Path(sys.argv[3]) if len(sys.argv) > 3 else None)
