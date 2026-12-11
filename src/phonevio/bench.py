@@ -115,15 +115,16 @@ class Sequence:
                 return np.asarray(t, dtype=float)
         return np.zeros(3)
 
-    def can_run(self, method: str) -> str | None:
-        """Why `method` cannot run on this sequence, or None."""
+    def can_run(self, method: str, fisheye: bool = False) -> str | None:
+        """Why `method` cannot run on this sequence, or None. `fisheye`: the live binary has a
+        fisheye model (a variant's `fisheye: true`)."""
         if method in ("live", "port", "cpp") and not (self.export / "timestamps.txt").is_file():
             return "no euroc/ export"
         if method == "pass" and not (self.recording / "imu.csv").is_file():
             return "no recording/"
         if method in ("port", "cpp") and not self.settings.is_file():
             return "no orbslam3.yaml"
-        if method == "live" and self.kind == "tumvi":
+        if method == "live" and self.kind == "tumvi" and not fisheye:
             return "live_check has no fisheye model"
         return None
 
@@ -151,6 +152,7 @@ class Variant:
     method: str = "live"
     binary: Path | None = None  # None: the check `build_tools` builds
     options: tuple[str, ...] = ()
+    fisheye: bool = False  # the binary reads calibration.json's fisheye (TUM-VI live)
 
 
 def load_variants(path: Path) -> dict[str, Variant]:
@@ -167,7 +169,7 @@ def load_variants(path: Path) -> dict[str, Variant]:
         binary = Path(os.path.expandvars(os.path.expanduser(binary))) if binary else None
         opts = spec.get("options") or []
         opts = shlex.split(opts) if isinstance(opts, str) else [str(o) for o in opts]
-        out[name] = Variant(name, method, binary, tuple(opts))
+        out[name] = Variant(name, method, binary, tuple(opts), bool(spec.get("fisheye", False)))
     return out
 
 
@@ -216,7 +218,7 @@ def plan_jobs(seqs: list[Sequence], methods: list[str], seeds: int, out_dir: Pat
         for method in methods:
             variant = variants[method] if variants else None
             base = variant.method if variant else method
-            why = seq.can_run(base)
+            why = seq.can_run(base, bool(variant and variant.fisheye))
             if why:
                 skipped.append(f"{seq.name} {method}: {why}")
                 continue
