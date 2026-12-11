@@ -92,3 +92,26 @@ def test_sets_plan_score_table_gate(tmp_path):
     worse["A"]["live"]["se3"]["median"] += 5.0
     verdicts = {(r["sequence"], r["method"]): r["verdict"] for r in bench.compare(worse, scores)}
     assert verdicts[("A", "live")] == "worse" and verdicts[("A", "port")] == "level"
+
+
+def test_variants_plan_and_command(tmp_path):
+    from phonevio import bench
+    f = tmp_path / "v.yaml"
+    f.write_text("variants:\n  base: {binary: /x/live_check}\n  b: {binary: /x/live_check, options: a=1 b=2}\n")
+    vs = bench.load_variants(f)
+    assert vs["b"].options == ("a=1", "b=2") and vs["base"].method == "live"
+    seq = bench.Sequence("s", tmp_path / "s", "phone")
+    (seq.export).mkdir(parents=True)
+    (seq.export / "timestamps.txt").write_text("1\n")
+    jobs, skipped = bench.plan_jobs([seq], list(vs), 2, tmp_path / "out", vs)
+    assert len(jobs) == 4 and not skipped
+    cmd, _ = bench._command(jobs[-1], {}, None, {})
+    assert cmd[0] == "/x/live_check" and cmd[-2:] == ["a=1", "b=2"] and "seed=1" in cmd
+    assert jobs[-1].out.parent.name == "b"
+
+
+def test_map_events(tmp_path):
+    from phonevio import bench
+    t = tmp_path / "run0.txt"
+    (tmp_path / "run0.txt.log").write_text("map started from frame 0\nmap lost, coasting\nstarted from frame 9\n")
+    assert bench.map_events(t) == (1, 2)

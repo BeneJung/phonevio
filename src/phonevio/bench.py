@@ -22,6 +22,11 @@ Each sequence is a folder `<root>/<name>/` (root: `code/runs`, or `PHONEVIO_BENC
   (time in s, x y z), as `eval/ground_truth/make_export.py` writes it. Without it only coverage,
   start-to-end distance and time are scored.
 
+Variants (`load_variants`, `bench run --variants a,b`): named builds and settings of one method,
+listed in a YAML file (`--variants-file`, or PHONEVIO_BENCH_VARIANTS): per variant the method
+(live or pass), optionally its own binary, and the name=value options added to its command line.
+Each variant gets its own column; map losses and maps started are counted from the run's log.
+
 Scores (as `eval/ground_truth/score.py`, the conventions of ORB-SLAM3's own evaluation of its
 inertial modes): ATE as RMSE after SE3 alignment (main number), Sim3 ATE and scale (ground
 truth / ours), drift as the median ATE of 10 s and 30 s windows each aligned on its own,
@@ -140,14 +145,45 @@ def load_sets(manifest: Path, root: Path | None = None) -> tuple[dict[str, Seque
     return seqs, sets
 
 
+@dataclass
+class Variant:
+    name: str
+    method: str = "live"
+    binary: Path | None = None  # None: the check `build_tools` builds
+    options: tuple[str, ...] = ()
+
+
+def load_variants(path: Path) -> dict[str, Variant]:
+    """Variants of a YAML file: `variants: {name: {method, binary, options}}`; options is a
+    list or a string of name=value settings, binary may use ~ and $VARS."""
+    data = yaml.safe_load(Path(path).read_text()) or {}
+    out = {}
+    for name, spec in (data.get("variants") or {}).items():
+        spec = spec or {}
+        method = spec.get("method", "live")
+        if method not in ("live", "pass"):
+            raise ValueError(f"variant {name}: method must be live or pass, not {method}")
+        binary = spec.get("binary")
+        binary = Path(os.path.expandvars(os.path.expanduser(binary))) if binary else None
+        opts = spec.get("options") or []
+        opts = shlex.split(opts) if isinstance(opts, str) else [str(o) for o in opts]
+        out[name] = Variant(name, method, binary, tuple(opts))
+    return out
+
+
 # --- running ---------------------------------------------------------------------------------
 
 @dataclass
 class Job:
     seq: Sequence
-    method: str
+    method: str  # method, or the variant's name
     run: int  # seed for live and pass, repetition for cpp
     out: Path  # trajectory file this job writes
+    variant: Variant | None = None
+
+    @property
+    def base(self) -> str:
+        return self.variant.method if self.variant else self.method
 
     @property
     def meta(self) -> Path:
@@ -170,19 +206,23 @@ def build_tools(bin_dir: Path, methods: list[str]) -> dict[str, Path]:
     return tools
 
 
-def plan_jobs(seqs: list[Sequence], methods: list[str], seeds: int,
-              out_dir: Path) -> tuple[list[Job], list[str]]:
-    """The jobs to run, and the (sequence, method) pairs skipped with the reason."""
+def plan_jobs(seqs: list[Sequence], methods: list[str], seeds: int, out_dir: Path,
+              variants: dict[str, Variant] | None = None) -> tuple[list[Job], list[str]]:
+    """The jobs to run, and the (sequence, method) pairs skipped with the reason. With
+    `variants`, `methods` are variant names, each in its own folder."""
     jobs, skipped = [], []
     out_dir = out_dir.resolve()  # the jobs run in their own working folders
     for seq in seqs:
         for method in methods:
-            why = seq.can_run(method)
+            variant = variants[method] if variants else None
+            base = variant.method if variant else method
+            why = seq.can_run(base)
             if why:
                 skipped.append(f"{seq.name} {method}: {why}")
                 continue
-            for k in range(1 if method in DETERMINISTIC else seeds):
-                jobs.append(Job(seq, method, k, out_dir / seq.name / method / f"run{k}.txt"))
+            for k in range(1 if base in DETERMINISTIC else seeds):
+                jobs.append(Job(seq, method, k, out_dir / seq.name / method / f"run{k}.txt",
+                                variant))
     return jobs, skipped
 
 
@@ -190,14 +230,15 @@ def _command(job: Job, tools: dict[str, Path], voc: Path | None,
              cpp: str | dict[str, str]) -> tuple[list, Path]:
     """Command line and working folder of a job."""
     seq, work = job.seq, job.out.parent / f"work{job.run}"
-    if job.method == "live":
-        return [str(tools["live"]), str(seq.export), str(job.out), f"seed={job.run}",
-                "lens=1"], work
-    if job.method == "pass":
+    v = job.variant
+    tool = str(v.binary if v and v.binary else tools.get(job.base, ""))
+    opts = list(v.options) if v else []
+    if job.base == "live":
+        return [tool, str(seq.export), str(job.out), f"seed={job.run}", "lens=1", *opts], work
+    if job.base == "pass":
         lens = seq.recording / "lens.txt"
         extra = shlex.split(lens.read_text()) if lens.is_file() else []
-        return [str(tools["pass"]), str(seq.recording), str(job.out), f"seed={job.run}",
-                *extra], work
+        return [tool, str(seq.recording), str(job.out), f"seed={job.run}", *extra, *opts], work
     if job.method == "port":
         if voc is None:
             raise ValueError("the port needs the vocabulary (--voc)")
@@ -232,7 +273,7 @@ def run_job(job: Job, tools: dict[str, Path], voc: Path | None,
     cmd, work = _command(job, tools, voc, cpp)
     work.mkdir(parents=True, exist_ok=True)
     timer = ["/usr/bin/time", "-l" if platform.system() == "Darwin" else "-v"]
-    if job.method == "cpp" and cmd[0] == "docker":
+    if job.base == "cpp" and cmd[0] == "docker":
         timer = []  # the container's memory is not the client's
     elif not Path(timer[0]).is_file():
         timer = []
@@ -240,7 +281,7 @@ def run_job(job: Job, tools: dict[str, Path], voc: Path | None,
     p = subprocess.run(timer + cmd, cwd=work, capture_output=True, text=True)
     wall = time.monotonic() - t0
     (work / "log.txt").write_text(p.stdout + "\n--- stderr ---\n" + p.stderr)
-    if job.method in ("port", "cpp") and (work / "f_x.txt").is_file():
+    if job.base in ("port", "cpp") and (work / "f_x.txt").is_file():
         shutil.copy(work / "f_x.txt", job.out)
     meta = {"sequence": job.seq.name, "method": job.method, "run": job.run, "exit": p.returncode,
             "wall_s": wall, "rss_mb": _peak_rss_mb(p.stderr), "command": cmd}
@@ -334,8 +375,22 @@ def _stats(values: list[float]) -> dict:
             "sd": float(v.std(ddof=1)) if len(v) > 1 else 0.0, "n": int(len(v))}
 
 
-def score_all(seqs: list[Sequence], methods: list[str], out_dir: Path) -> dict:
-    """Scores every run found in `out_dir`; writes and returns `scores.json`."""
+def map_events(traj: Path) -> tuple[int | None, int | None]:
+    """(map losses, maps started) of a live or pass run, from its log `<traj>.log` or the
+    job's `work<k>/log.txt`; None without a log."""
+    for log in (traj.with_name(traj.name + ".log"),
+                traj.parent / f"work{traj.stem.removeprefix('run')}" / "log.txt"):
+        if log.is_file():
+            text = log.read_text(errors="replace")
+            return text.count("map lost, coasting"), text.count("started from frame")
+    return None, None
+
+
+def score_all(seqs: list[Sequence], methods: list[str], out_dir: Path,
+              base: dict[str, str] | None = None) -> dict:
+    """Scores every run found in `out_dir`; writes and returns `scores.json`. `base`: the
+    method of each column that is a variant."""
+    base = base or {}
     out_dir.mkdir(parents=True, exist_ok=True)
     result = {}
     for seq in seqs:
@@ -353,7 +408,7 @@ def score_all(seqs: list[Sequence], methods: list[str], out_dir: Path) -> dict:
                 traj = meta_file.with_name(meta_file.name.replace(".run.json", ".txt"))
                 frames = n_images or 1
                 if traj.is_file() and traj.stat().st_size:
-                    body = seq.t_imu_cam() if method in ("port", "cpp") else None
+                    body = seq.t_imu_cam() if base.get(method, method) in ("port", "cpp") else None
                     t, p = load_positions(traj, body)
                     s = score_run(t, p, ref, n_images)
                 else:
@@ -361,10 +416,13 @@ def score_all(seqs: list[Sequence], methods: list[str], out_dir: Path) -> dict:
                     s["coverage"] = 0.0
                 s.update(exit=meta["exit"], wall_s=meta["wall_s"], rss_mb=meta.get("rss_mb"),
                          ms_per_frame=1000 * meta["wall_s"] / frames)
+                s["losses"], s["maps"] = map_events(traj)
                 runs.append(s)
             keys = ["se3", "sim3", "scale", "coverage", "start_end_cm", "ms_per_frame", "rss_mb",
                     *[f"drift{int(w)}" for w in WINDOWS_S]]
-            result.setdefault(seq.name, {})[method] = {
+            events = {k: sum(r[k] for r in runs) if all(r[k] is not None for r in runs) else None
+                      for k in ("losses", "maps")}
+            result.setdefault(seq.name, {})[method] = {**events,
                 "runs": runs, "failed": sum(1 for r in runs if not np.isfinite(r["se3"]))
                 if ref is not None else sum(1 for r in runs if r["poses"] == 0),
                 **{k: _stats([r.get(k) for r in runs]) for k in keys}}
@@ -382,10 +440,14 @@ def _fmt(st: dict, digits: int = 1) -> str:
     return f"{st['median']:.{digits}f} ({st['min']:.{digits}f}–{st['max']:.{digits}f})"
 
 
-def table(scores: dict, methods: list[str]) -> str:
-    """Markdown: SE3 ATE per sequence and method, best median in bold; then the other scores."""
+def table(scores: dict, methods: list[str], compact: bool = False) -> str:
+    """Markdown: SE3 ATE per sequence and method, best median in bold; then the other scores.
+    `compact` (variants): each cell also gives map losses / maps summed over the runs and the
+    median start-to-end distance."""
     lines = ["SE3 ATE in cm, median (min–max) over runs; coverage in %. Best median in bold "
-             "among runs that cover at least 90 % of the images.", "",
+             "among runs that cover at least 90 % of the images."
+             + (" Then map losses / maps started, summed over the runs, and the median "
+                "start-to-end distance in cm." if compact else ""), "",
              "| sequence | " + " | ".join(methods) + " |",
              "|---|" + "---|" * len(methods)]
     for seq, by_method in scores.items():
@@ -406,12 +468,19 @@ def table(scores: dict, methods: list[str]) -> str:
                 cell = f"end {_fmt(s['start_end_cm'])}"
             cov = s["coverage"]["median"]
             cell = f"**{cell}**" if m == best else cell
-            cells.append(f"{cell}, {100 * cov:.0f} %" if cov is not None else cell)
+            cell = f"{cell}, {100 * cov:.0f} %" if cov is not None else cell
+            if compact:
+                if s.get("losses") is not None:
+                    cell += f"; {s['losses']}/{s['maps']}"
+                if s["start_end_cm"]["median"] is not None and not cell.startswith("end"):
+                    cell += f"; end {s['start_end_cm']['median']:.1f}"
+            cells.append(cell)
         lines.append(f"| {seq} | " + " | ".join(cells) + " |")
     lines += ["", "Drift (10 s / 30 s windows, cm), scale (ground truth / ours), start to end "
               "(cm), time per frame (ms), peak memory (MB); medians.", "",
-              "| sequence | method | drift 10 s | drift 30 s | scale | start-end | ms/frame | MB |",
-              "|---|---|---|---|---|---|---|---|"]
+              "| sequence | method | drift 10 s | drift 30 s | scale | start-end | losses / maps "
+              "| ms/frame | MB |",
+              "|---|---|---|---|---|---|---|---|---|"]
     for seq, by_method in scores.items():
         for m in methods:
             s = by_method.get(m)
@@ -422,6 +491,7 @@ def table(scores: dict, methods: list[str]) -> str:
             f = lambda v, d=1: "–" if v is None else f"{v:.{d}f}"
             lines.append(f"| {seq} | {m} | {f(med['drift10'])} | {f(med['drift30'])} | "
                          f"{f(med['scale'], 3)} | {f(med['start_end_cm'])} | "
+                         f"{'–' if s.get('losses') is None else str(s['losses']) + ' / ' + str(s['maps'])} | "
                          f"{f(med['ms_per_frame'])} | {f(med['rss_mb'], 0)} |")
     return "\n".join(lines) + "\n"
 

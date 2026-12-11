@@ -64,3 +64,17 @@ than 2 points; the command then exits with 1.
   teammates' walks that end on the marked start (`OPEN_ITEMS.md`, item 2).
 - `cpp` on TUM-VI needs the image rebuilt with `mono_inertial_tum_vi` (added to the
   Dockerfile on 10 Dec).
+
+## Variants and new phone recordings (11 Dec 2026)
+
+`phonevio bench run <out> --variants a,b|all --variants-file v.yaml` runs named variants of one
+method (live or pass) instead of `--methods`: each with its own binary and name=value options
+(`bench.load_variants`; format in `src/phonevio/bench.py`). One column per variant; each cell
+gives ATE, coverage, map losses / maps started (summed over seeds, counted from the run's log; a
+loss after a relocalisation counts again) and the start-to-end distance.
+
+`eval/bench/compare_new.sh [--since 2026-12-11] [--ids a,b] [--variants all] [--seeds 5]`
+prepares every recording in `../data/raw` changed on or after `--since` (`new_phones.py`: set
+`new-phones`, kind phone, start_end true), runs the variants on it, 5 seeds, 2 jobs at a time,
+and prints the table. Variants file: `PHONEVIO_BENCH_VARIANTS` or `--variants-file`; output:
+`~/scratch/compare-new` (or `PHONEVIO_COMPARE_OUT`); finished runs are kept.

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import time
 from dataclasses import replace
@@ -924,8 +925,31 @@ app.add_typer(bench_app, name="bench")
 _BENCH_SETS = REPO / "eval" / "bench" / "sets.yaml"
 
 
+def _bench_variants(variants: str | None, variants_file: Path | None):
+    """The chosen variants of the variants file, or None without --variants."""
+    if not variants:
+        return None
+    from . import bench
+    path = variants_file or Path(os.environ.get("PHONEVIO_BENCH_VARIANTS",
+                                                REPO / "eval" / "bench" / "variants.yaml"))
+    if not Path(path).is_file():
+        console.print(f"[bold red]No variants file[/bold red] {path} (--variants-file or "
+                      "PHONEVIO_BENCH_VARIANTS)", highlight=False)
+        raise typer.Exit(2)
+    known = bench.load_variants(Path(path))
+    names = [v.strip() for v in variants.split(",") if v.strip()]
+    if names == ["all"]:
+        names = list(known)
+    unknown = [n for n in names if n not in known]
+    if unknown:
+        console.print(f"[bold red]Unknown variants {unknown}[/bold red] in {path}; "
+                      f"known: {', '.join(known)}", highlight=False)
+        raise typer.Exit(2)
+    return {n: known[n] for n in names}
+
+
 def _bench_selection(set_name: str, only: str | None, methods: str, manifest: Path,
-                     root: Path | None):
+                     root: Path | None, variants: dict | None = None):
     from . import bench
     seqs, sets = bench.load_sets(manifest, root)
     if set_name not in sets:
@@ -933,6 +957,8 @@ def _bench_selection(set_name: str, only: str | None, methods: str, manifest: Pa
                       f"{', '.join(sets)}", highlight=False)
         raise typer.Exit(2)
     names = [n for n in sets[set_name] if not only or n in only.split(",")]
+    if variants:
+        return [seqs[n] for n in names], list(variants)
     chosen = [m.strip() for m in methods.split(",") if m.strip()]
     unknown = [m for m in chosen if m not in bench.METHODS]
     if unknown:
@@ -958,12 +984,17 @@ def bench_run(
                                      "(default: <out>/bin)."),
         manifest: Path = typer.Option(_BENCH_SETS, help="Sets and sequences."),
         root: Path = typer.Option(None, help="Folder of the sequences (default: code/runs or "
-                                  "PHONEVIO_BENCH_ROOT).")):
+                                  "PHONEVIO_BENCH_ROOT)."),
+        variants: str = typer.Option(None, help="Named variants instead of --methods, comma "
+                                     "separated, or all: one column each."),
+        variants_file: Path = typer.Option(None, help="YAML of the variants (default: "
+                                           "PHONEVIO_BENCH_VARIANTS or eval/bench/variants.yaml).")):
     """Run the methods on a set of sequences, then score them (as `bench score`)."""
     from . import bench
-    seqs, chosen = _bench_selection(set_name, only, methods, manifest, root)
+    chosen_variants = _bench_variants(variants, variants_file)
+    seqs, chosen = _bench_selection(set_name, only, methods, manifest, root, chosen_variants)
     out.mkdir(parents=True, exist_ok=True)
-    jobs, skipped = bench.plan_jobs(seqs, chosen, seeds, out)
+    jobs, skipped = bench.plan_jobs(seqs, chosen, seeds, out, chosen_variants)
     for s in skipped:
         console.print(f"[yellow]skipped[/yellow] {s}", highlight=False)
     voc = voc or bench.APP / "vocabulary" / "ORBvoc.bin"
@@ -971,7 +1002,8 @@ def bench_run(
         console.print(f"[bold red]No vocabulary at {voc}[/bold red]: run "
                       "app/PhoneVIO/scripts/make_vocabulary/build.sh", highlight=False)
         raise typer.Exit(2)
-    tools = bench.build_tools(bin_dir or out / "bin", sorted({j.method for j in jobs}))
+    tools = bench.build_tools(bin_dir or out / "bin",
+                              sorted({j.base for j in jobs if not (j.variant and j.variant.binary)}))
     done = [0]
 
     def progress(job, meta):
@@ -981,7 +1013,7 @@ def bench_run(
                       f"{meta['wall_s']:.0f} s", highlight=False)
 
     bench.run_all(jobs, tools, voc, cpp, parallel, progress)
-    bench_score(out, set_name, only, methods, None, manifest, root)
+    bench_score(out, set_name, only, methods, None, manifest, root, variants, variants_file)
 
 
 @bench_app.command("score")
@@ -993,12 +1025,16 @@ def bench_score(
         baseline: Path = typer.Option(None, help="scores.json of an earlier run: the gate "
                                       "fails if a sequence got worse beyond its spread."),
         manifest: Path = typer.Option(_BENCH_SETS, help="Sets and sequences."),
-        root: Path = typer.Option(None, help="Folder of the sequences.")):
+        root: Path = typer.Option(None, help="Folder of the sequences."),
+        variants: str = typer.Option(None, help="Named variants, as in `bench run`."),
+        variants_file: Path = typer.Option(None, help="YAML of the variants.")):
     """Score the runs of an output folder: scores.json and table.md."""
     from . import bench
-    seqs, chosen = _bench_selection(set_name, only, methods, manifest, root)
-    scores = bench.score_all(seqs, chosen, out)
-    text = bench.table(scores, chosen)
+    chosen_variants = _bench_variants(variants, variants_file)
+    seqs, chosen = _bench_selection(set_name, only, methods, manifest, root, chosen_variants)
+    base = {n: v.method for n, v in (chosen_variants or {}).items()}
+    scores = bench.score_all(seqs, chosen, out, base)
+    text = bench.table(scores, chosen, compact=bool(chosen_variants))
     (out / "table.md").write_text(text)
     console.print(text, highlight=False, markup=False)
     if baseline:
