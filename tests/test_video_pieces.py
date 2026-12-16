@@ -15,7 +15,12 @@ from phonevio.video import first_frame_lost, iter_frames, probe
 
 def _piece(path: Path, values: list[int]) -> None:
     """A small video whose k-th picture is gray at `values[k]` (a flat picture survives coding)."""
-    out = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"mp4v"), 30, (64, 48))
+    # mp4v works with OpenCV's FFmpeg backend (Linux); the macOS wheels of OpenCV 5 only write
+    # mp4 through AVFoundation, which needs avc1 (H.264). Same fallback as in simulate.py.
+    for codec in ("mp4v", "avc1"):
+        out = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*codec), 30, (64, 48))
+        if out.isOpened():
+            break
     assert out.isOpened()
     for v in values:
         out.write(np.full((48, 64, 3), v, np.uint8))
