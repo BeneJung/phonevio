@@ -13,9 +13,19 @@ from phonevio.importers.stray import load_stray, looks_like_stray
 from phonevio.video import first_frame_lost, iter_frames, probe
 
 
+# Pictures of neighbouring rows differ by 20 gray levels, so a picture is recognised as long as
+# coding moves it by less than 10; mp4v (Linux CI) moves a gray of 50 to 47.
+_TOL = 6
+
+
 def _piece(path: Path, values: list[int]) -> None:
     """A small video whose k-th picture is gray at `values[k]` (a flat picture survives coding)."""
-    out = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"mp4v"), 30, (64, 48))
+    # mp4v works with OpenCV's FFmpeg backend (Linux); the macOS wheels of OpenCV 5 only write
+    # mp4 through AVFoundation, which needs avc1 (H.264). Same fallback as in simulate.py.
+    for codec in ("mp4v", "avc1"):
+        out = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*codec), 30, (64, 48))
+        if out.isOpened():
+            break
     assert out.isOpened()
     for v in values:
         out.write(np.full((48, 64, 3), v, np.uint8))
@@ -53,7 +63,7 @@ def test_pieces_are_the_video(tmp_path: Path) -> None:
     got = list(iter_frames(rec.video))
     assert [i for i, _ in got] == list(range(9))
     for i, img in got:
-        assert abs(float(img.mean()) - (20 * i + 10)) < 3
+        assert abs(float(img.mean()) - (20 * i + 10)) < _TOL
     assert [i for i, _ in iter_frames(rec.video, stride=2, start=1, stop=8)] == [1, 3, 5, 7]
 
 
@@ -62,7 +72,7 @@ def test_a_missing_piece_leaves_its_rows_without_pictures(tmp_path: Path) -> Non
     got = list(iter_frames(load_stray(tmp_path).video))
     assert [i for i, _ in got] == [0, 1, 2, 6, 7, 8]
     for i, img in got:
-        assert abs(float(img.mean()) - (20 * i + 10)) < 3
+        assert abs(float(img.mean()) - (20 * i + 10)) < _TOL
 
 
 def test_rgb_mp4_wins_over_pieces(tmp_path: Path) -> None:
