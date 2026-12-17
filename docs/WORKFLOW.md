@@ -25,6 +25,8 @@ with its work package.
   the worst merge conflicts.
 - **Pull `main` at least daily** so your branch stays close to everyone else's work.
 - **A PR is merged when** the automatic checks pass and one teammate has approved it.
+  Exception: a PR that changes only the author's own file in `docs/status/` needs no approval,
+  just green checks.
 - **Every PR description says** what changed, how to test it, and what someone needs to
   understand to explain it in the report.
 
