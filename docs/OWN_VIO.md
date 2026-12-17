@@ -87,6 +87,7 @@ reasoning and the numbers. Steps before 27 Nov 2026 carry no date in this log.
 | 7 Dec | Project structure cleaned up | the user: a clean structure, clean commit history, and clear what belongs to the course | app renamed to PhoneVIO in folders and Xcode project; unpushed history of both repositories in themed commits; leftovers removed ("Project structure cleaned up") |
 | 10 Dec 2026 | App Store build without ORB-SLAM3 | ORB-SLAM3's authors did not agree to its use in the App Store | configuration Store in the app (Archive only): port and vocabulary left out; Debug/Release unchanged (app commit cc439b0) |
 | 17 Dec 2026 | Report told from zero; pipeline details kept | the user: the report must show the starting point and each change with its reason; the ORB-SLAM3 port needs only two sentences; nothing of the removed team note on the pipeline may be lost | report rebuilt (start, six changes, method now, evaluation), 7 of 8 pages, readout correction described as off by default as in the code; `docs/PIPELINE.md` holds the laptop pipeline's thresholds, outputs and checks |
+| 17 Dec 2026 | One command to compare methods on a recording; the lean app checked | the user: always be able to compare a recording against ORB-SLAM3 locally, also once the app no longer holds it; is the lean app really the same | `phonevio compare`; lean pass byte-identical to the full app on 8 recordings only with pre-roll off and `lowAngleBelow` back at 0; ORB-SLAM3 (native C++) loses 74f9 entirely |
 
 ## Open items (as of 1 Dec 2026)
 
@@ -7002,6 +7003,40 @@ excluded); the shared scheme archives with it. Calls into the port from outside 
 `#if !STORE_BUILD`. Both the Store and the normal build compile for the simulator; the Store app
 holds no port code and no vocabulary (18 MB). Details: app `docs/APP_STORE.md`, commit cc439b0.
 Published under Benedikt's personal Apple Developer account.
+
+## Comparing methods on one recording; the lean app checked (17 Dec 2026)
+
+**Question (user):** a simple local way to compare a recording's result across methods (Our VIO,
+ORB-SLAM3, ARKit or ground truth), that keeps working once ORB-SLAM3 leaves the app; and is
+the lean app (branch `oscar/app-cleanup` of the app) really bit-identical to the full one?
+
+**Built:** `phonevio compare <recording>` (`src/phonevio/compare.py`, README "Compare methods on
+one recording"): runs Our VIO's pass (`final_check`) and upstream C++ ORB-SLAM3 mono-inertial
+(native build in `~/.orbslam3-upstream/reference/bin`, else Docker), loads any other
+trajectory (`--load name=file`), aligns all to `reference_tum.txt` (ground truth, or ARKit for
+phones) and writes one table: SE3/Sim3 ATE, scale, tracked share, maps, runtime. It is
+`phonevio bench` for one sequence.
+
+**Measured** (one run each):
+
+| recording | reference | Our VIO pass SE3 / Sim3 [cm], tracked | ORB-SLAM3 C++ SE3 / Sim3 [cm], tracked |
+|---|---|---|---|
+| EuRoC MH_01 | ground truth | 6.0 / 4.0, 100 % | 9.7 / 3.4, 70 % |
+| 77140aa721 | ARKit | 5.8 / 5.8, 100 % | 5.8 / 5.3, 9 % |
+| 74f9907916 (dim) | ARKit | 11.9 / 10.9, 100 % | lost from the start, aborts at shutdown (exit -6) |
+
+**The lean app.** `final_check` built from the full app (tag `full-1.0.1-b5`) and from the lean
+branch, seed 0, on the 8 phone recordings of `data/raw`: the trajectories are byte-identical on
+all 8 once the lean branch's new default `lowAngleBelow = 40` is set back to 0 and the full one
+runs with pre-roll off (only ae44866562 has pre-roll). With the lean defaults, against ARKit
+(SE3 cm, full → lean): 74f9 11.9 → 19.1, ae44 8.9 → 7.3 (pre-roll and low angle together),
+the other six within 0.5. In the app, the lean branch also drops "two rates joined by the light"
+(on by default in the full app), which changes the result of recordings with dim stretches that
+are less than 20 % dim (77140aa721, ae44866562).
+
+**Decision.** For the submission the lean app, with `lowAngleBelow` back at 0 (13 Dec: "All
+off"). The full app stays as tag `full-1.0.1-b5` and branch `full` of the app repository; the
+comparison with ORB-SLAM3 is made locally with `phonevio compare` or `phonevio bench`.
 
 ## State at the end of 1 Dec 2026
 

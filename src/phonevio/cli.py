@@ -1054,5 +1054,54 @@ def bench_score(
             raise typer.Exit(1)
 
 
+@app.command("compare")
+def compare_cmd(
+        recording: Path = typer.Argument(..., help="Phone session folder (rgb.mp4, imu.csv) or a "
+                                         "prepared sequence folder (code/runs/<name>)."),
+        out: Path = typer.Option(None, help="Output folder (default: <sequence>/compare); "
+                                 "finished runs in it are kept."),
+        methods: str = typer.Option("pass,cpp", help="Comma separated: pass (Our VIO), cpp "
+                                    "(ORB-SLAM3 upstream C++); empty for loaded ones only."),
+        seeds: int = typer.Option(1, help="Runs per method (seeds of Our VIO)."),
+        load: list[str] = typer.Option(None, help="name=trajectory file to score too "
+                                       "(time[ns] x y z qx qy qz qw); repeatable."),
+        pass_binary: Path = typer.Option(None, help="A final_check built elsewhere (default: "
+                                         "built from app/PhoneVIO)."),
+        cpp: str = typer.Option(None, help="Command of a C++ run, with {export}, {settings}, "
+                                "{work}; default: native ~/.orbslam3-upstream build, else Docker."),
+        parallel: int = typer.Option(2, help="Jobs at a time (3-4 heavy jobs machine-wide).")):
+    """Compare methods on one recording: ATE (SE3, Sim3), scale, tracked share, maps, runtime."""
+    from . import compare as cmp
+    chosen = [m.strip() for m in methods.split(",") if m.strip()]
+    bad = [m for m in chosen if m not in ("pass", "cpp", "live")]
+    loaded = {}
+    for item in load or []:
+        name, _, path = item.partition("=")
+        if not path or not Path(path).is_file():
+            bad.append(item)
+        loaded[name] = Path(path)
+    if bad:
+        console.print(f"[bold red]Not understood:[/bold red] {bad} (methods: pass, cpp, live; "
+                      "--load name=file)", highlight=False)
+        raise typer.Exit(2)
+    try:
+        seq = cmp.sequence(recording)
+    except ValueError as e:
+        console.print(f"[bold red]{e}[/bold red]", highlight=False)
+        raise typer.Exit(2)
+    out = out or seq.folder / "compare"
+
+    def progress(job, meta):
+        mark = "[green]ok[/green]" if meta["exit"] == 0 else f"[red]exit {meta['exit']}[/red]"
+        console.print(f"{job.method} run{job.run} {mark} {meta['wall_s']:.0f} s", highlight=False)
+
+    text, skipped = cmp.compare(seq.folder, out, chosen, seeds, loaded, parallel, cpp,
+                                pass_binary, progress)
+    for s in skipped:
+        console.print(f"[yellow]skipped[/yellow] {s}", highlight=False)
+    console.print(text, highlight=False, markup=False)
+    console.print(f"Written: {out / 'table.md'}", highlight=False)
+
+
 if __name__ == "__main__":
     app()
