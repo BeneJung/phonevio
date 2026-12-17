@@ -1,0 +1,66 @@
+frame 2 (0.13 s): map segment 0 started from frame 0 with 38 points
+frame 421 (28.08 s): map lost, coasting
+frame 430: orientation corrected by 0.36 deg over 0.53 s
+frame 430: 15 of 33 new points were placed in the map before, 9 of them fitted its last located frame; size 0.633 of the guessed one, turned 13.72 deg, 7 of 9 within 10 % of their depth
+frame 430 (28.68 s): map segment 1 started from frame 422 with 33 points
+frame 478 (31.88 s): map lost, coasting
+frame 493: 12 of 28 new points were placed in the map before, 7 of them fitted its last located frame; size 0.431 of the guessed one, turned 32.89 deg, 7 of 7 within 10 % of their depth
+frame 493 (32.88 s): map segment 2 started from frame 484 with 28 points
+frame 563 (37.55 s): map lost, coasting
+frame 579: orientation corrected by 0.29 deg over 0.87 s
+frame 579: 8 of 29 new points were placed in the map before, 4 of them fitted its last located frame
+frame 579 (38.62 s): map segment 3 started from frame 566 with 29 points
+frame 595 (39.68 s): map lost, coasting
+frame 598: orientation corrected by 0.19 deg over 0.20 s
+frame 598: 2 of 77 new points were placed in the map before, 1 of them fitted its last located frame
+frame 598 (39.88 s): map segment 4 started from frame 595 with 77 points
+frame 605 (40.35 s): map lost, coasting
+frame 608: 0 of 56 new points were placed in the map before, 0 of them fitted its last located frame
+frame 608 (40.55 s): map segment 5 started from frame 605 with 56 points
+frame 612 (40.82 s): map lost, coasting
+frame 619: orientation corrected by 0.24 deg over 0.47 s
+frame 619: 1 of 48 new points were placed in the map before, 1 of them fitted its last located frame
+frame 619 (41.28 s): map segment 6 started from frame 612 with 48 points
+frame 640 (42.70 s): map lost, coasting
+frame 654: orientation corrected by 0.70 deg over 0.95 s
+frame 654: 0 of 33 new points were placed in the map before, 0 of them fitted its last located frame
+frame 654 (43.65 s): map segment 7 started from frame 640 with 33 points
+frame 664 (44.35 s): map lost, coasting
+frame 670: orientation corrected by 0.20 deg over 0.43 s
+frame 670: 1 of 39 new points were placed in the map before, 0 of them fitted its last located frame
+frame 670 (44.79 s): map segment 8 started from frame 664 with 39 points
+frame 677 (45.27 s): map lost, coasting
+frame 682: orientation corrected by 0.36 deg over 0.37 s
+frame 682: 2 of 75 new points were placed in the map before, 1 of them fitted its last located frame
+frame 682 (45.64 s): map segment 9 started from frame 677 with 75 points
+frame 716 (47.97 s): map lost, coasting
+frame 721: 0 of 43 new points were placed in the map before, 0 of them fitted its last located frame
+frame 721 (48.30 s): map segment 10 started from frame 716 with 43 points
+frame 733 (49.10 s): map lost, coasting
+frame 739: orientation corrected by 0.06 deg over 0.20 s
+frame 739: 0 of 39 new points were placed in the map before, 0 of them fitted its last located frame
+frame 739 (49.50 s): map segment 11 started from frame 736 with 39 points
+frame 743 (49.77 s): map lost, coasting
+frame 767: orientation corrected by 0.11 deg over 0.50 s
+frame 767: 0 of 29 new points were placed in the map before, 0 of them fitted its last located frame
+frame 767 (51.45 s): map segment 12 started from frame 760 with 29 points
+stuck: in 97 frames under 30, 370 stuck points found among 13156 tracked (3.81 per frame), 8 rejected by the outlier gate (0.08 per frame)
+stages per frame (border/KLT/forward-backward/gate): all points 0.29/4.60/48.06/0.08; stuck points younger than 0.5 s 0.00/0.06/1.43/0.00, older 0.00/0.21/0.86/0.03; newly stuck per frame young 2.11, old 0.36; new corners failing verification 107.13
+fit residual 0.0117 m per stencil (411 stencils)
+gap 28.01-28.14 s (0.13 s) bridged by the accelerometer: moved 0.038 m, end velocity off by 0.15 m/s (taken out)
+gap 31.81-32.28 s (0.47 s) bridged by the accelerometer: moved 0.152 m, end velocity off by 0.11 m/s (taken out)
+gap 37.48-37.75 s (0.27 s) bridged by the accelerometer: moved 0.013 m, end velocity off by 0.01 m/s (taken out)
+gap 39.62-39.68 s (0.07 s) bridged by the accelerometer: moved 0.006 m, end velocity off by 0.23 m/s (taken out)
+gap 40.28-40.35 s (0.07 s) bridged by the accelerometer: moved 0.004 m, end velocity off by 0.13 m/s (taken out)
+gap 40.75-40.82 s (0.07 s) bridged by the accelerometer: moved 0.002 m, end velocity off by 0.13 m/s (taken out)
+gap 42.62-42.70 s (0.08 s) bridged by the accelerometer: moved 0.001 m, end velocity off by 0.03 m/s (taken out)
+gap 44.27-44.35 s (0.08 s) bridged by the accelerometer: moved 0.003 m, end velocity off by 0.19 m/s (taken out)
+gap 45.20-45.27 s (0.07 s) bridged by the accelerometer: moved 0.003 m, end velocity off by 0.06 m/s (taken out)
+gap 47.90-47.97 s (0.07 s) bridged by the accelerometer: moved 0.001 m, end velocity off by 0.02 m/s (taken out)
+gap 49.04-49.30 s (0.27 s) bridged by the accelerometer: moved 0.010 m, end velocity off by 0.08 m/s (taken out)
+gap 49.70-50.95 s (1.25 s) bridged by the accelerometer: moved 0.061 m, end velocity off by 0.19 m/s (taken out)
+camera delay 15.07 ms (trusted; halves 15.15 and 14.82 ms, correlation 0.936, residual 0.1421 rad/s, 812 pairs); used 15.07 ms
+start to end 4.202 m
+fitting points in all frames 49829, located frames 782
+813 frames at 240 rows; tracking 7.4 s (9.1 ms per frame), odometry and fit 0.58 s; path 11.10 m
+metres from alignment, maps 13, by vision 96.2 %, points 4706, keyframes 176, 0.58 s

@@ -1,0 +1,56 @@
+== 74f9907916: alone, every frame 40.3 (35.2-43.5), every second frame 27.5 (23.2-30.7)
+   seeds K=2  every frame       : joint   39.9 (33.7-43.3) against the same runs alone 40.4; paired better on 4 of 6; OUTSIDE the alone range
+   seeds K=2  ties 92 per fit, tie residual median 0.7 %; scale spread per run (log10) alone 1.02 -> joint 1.03; bias change 0.009 m/s^2
+   seeds K=3  every frame       : joint   38.5 (34.1-42.8) against the same runs alone 39.7; paired better on 3 of 3; OUTSIDE the alone range
+   seeds K=3  ties 283 per fit, tie residual median 0.8 %; scale spread per run (log10) alone 0.91 -> joint 0.90; bias change 0.010 m/s^2
+   two rates  every frame       : joint   41.6 (36.0-46.1) against the same runs alone 40.3; paired better on 0 of 5; OUTSIDE the alone range
+   two rates  every second frame: joint   25.6 (21.1-29.9) against the same runs alone 27.5; paired better on 5 of 5; OUTSIDE the alone range
+   two rates  ties 85 per fit, tie residual median 1.6 %; scale spread per run (log10) alone 1.00 -> joint 1.00; bias change 0.011 m/s^2
+== 5027634d8d: alone, every frame 95.4 (88.2-103.7), every second frame 59.3 (54.2-65.3)
+   seeds K=2  every frame       : joint   96.7 (86.3-103.2) against the same runs alone 96.8; paired better on 3 of 6; OUTSIDE the alone range
+   seeds K=2  ties 3 per fit, tie residual median 1.7 %; scale spread per run (log10) alone 1.67 -> joint 1.67; bias change 0.034 m/s^2
+   seeds K=3  every frame       : joint   96.6 (89.4-102.7) against the same runs alone 96.3; paired better on 1 of 3; within the alone range
+   seeds K=3  ties 3 per fit, tie residual median 2.2 %; scale spread per run (log10) alone 1.59 -> joint 1.60; bias change 0.040 m/s^2
+   two rates  every frame       : joint   94.7 (85.1-106.1) against the same runs alone 95.4; paired better on 3 of 5; OUTSIDE the alone range
+   two rates  every second frame: joint   62.4 (57.2-71.3) against the same runs alone 59.3; paired better on 0 of 5; OUTSIDE the alone range
+   two rates  ties 1 per fit, tie residual median 0.5 %; scale spread per run (log10) alone 1.39 -> joint 1.39; bias change 0.098 m/s^2
+== 77140aa721: alone, every frame 10.1 (8.4-12.8), every second frame 12.3 (9.5-15.0)
+   seeds K=2  every frame       : joint    9.3 (8.1-10.5) against the same runs alone 10.1; paired better on 5 of 6; OUTSIDE the alone range
+   seeds K=2  ties 253 per fit, tie residual median 1.2 %; scale spread per run (log10) alone 0.59 -> joint 0.60; bias change 0.017 m/s^2
+   seeds K=3  every frame       : joint    9.0 (8.2-9.4) against the same runs alone 9.7; paired better on 3 of 3; OUTSIDE the alone range
+   seeds K=3  ties 767 per fit, tie residual median 1.2 %; scale spread per run (log10) alone 0.61 -> joint 0.61; bias change 0.028 m/s^2
+   two rates  every frame       : joint    9.0 (7.3-10.8) against the same runs alone 10.1; paired better on 5 of 5; OUTSIDE the alone range
+   two rates  every second frame: joint   12.8 (10.2-15.5) against the same runs alone 12.3; paired better on 1 of 5; OUTSIDE the alone range
+   two rates  ties 209 per fit, tie residual median 1.7 %; scale spread per run (log10) alone 0.76 -> joint 0.76; bias change 0.018 m/s^2
+== c4f26ee668: alone, every frame 0.2 (0.2-0.2), every second frame 0.2 (0.2-0.3)
+   seeds K=2  every frame       : joint    0.2 (0.2-0.2) against the same runs alone 0.2; paired better on 0 of 6; within the alone range
+   seeds K=2  ties 5 per fit, tie residual median 0.1 %; scale spread per run (log10) alone 0.00 -> joint 0.00; bias change 0.021 m/s^2
+   seeds K=3  every frame       : joint    0.2 (0.2-0.2) against the same runs alone 0.2; paired better on 0 of 3; within the alone range
+   seeds K=3  ties 15 per fit, tie residual median 0.1 %; scale spread per run (log10) alone 0.00 -> joint 0.00; bias change 0.034 m/s^2
+   two rates  every frame       : joint    0.2 (0.2-0.2) against the same runs alone 0.2; paired better on 0 of 5; within the alone range
+   two rates  every second frame: joint    0.2 (0.2-0.3) against the same runs alone 0.2; paired better on 0 of 5; within the alone range
+   two rates  ties 4 per fit, tie residual median 0.7 %; scale spread per run (log10) alone 0.00 -> joint 0.00; bias change 0.012 m/s^2
+== 9559250e9a: alone, every frame 8.1 (7.5-8.8), every second frame 11.0 (10.1-11.9)
+   seeds K=2  every frame       : joint    8.1 (7.6-8.7) against the same runs alone 8.2; paired better on 3 of 6; within the alone range
+   seeds K=2  ties 37 per fit, tie residual median 0.5 %; scale spread per run (log10) alone 0.43 -> joint 0.43; bias change 0.004 m/s^2
+   seeds K=3  every frame       : joint    8.0 (7.6-8.6) against the same runs alone 8.0; paired better on 1 of 3; within the alone range
+   seeds K=3  ties 113 per fit, tie residual median 0.5 %; scale spread per run (log10) alone 0.43 -> joint 0.42; bias change 0.006 m/s^2
+   two rates  every frame       : joint    8.0 (7.4-8.8) against the same runs alone 8.1; paired better on 4 of 5; OUTSIDE the alone range
+   two rates  every second frame: joint   10.9 (10.4-11.3) against the same runs alone 11.0; paired better on 3 of 5; within the alone range
+   two rates  ties 27 per fit, tie residual median 1.7 %; scale spread per run (log10) alone 0.79 -> joint 0.79; bias change 0.021 m/s^2
+== 1b44435d50: alone, every frame 0.8 (0.4-1.0), every second frame 0.9 (0.6-1.3)
+   seeds K=2  every frame       : joint    0.8 (0.6-1.0) against the same runs alone 0.8; paired better on 2 of 6; within the alone range
+   seeds K=2  ties 12 per fit, tie residual median 0.4 %; scale spread per run (log10) alone 0.00 -> joint 0.00; bias change 0.014 m/s^2
+   seeds K=3  every frame       : joint    1.0 (1.0-1.0) against the same runs alone 0.9; paired better on 0 of 3; within the alone range
+   seeds K=3  ties 39 per fit, tie residual median 0.2 %; scale spread per run (log10) alone 0.00 -> joint 0.00; bias change 0.007 m/s^2
+   two rates  every frame       : joint    0.9 (0.5-1.1) against the same runs alone 0.8; paired better on 0 of 5; OUTSIDE the alone range
+   two rates  every second frame: joint    0.9 (0.5-1.2) against the same runs alone 0.9; paired better on 4 of 5; OUTSIDE the alone range
+   two rates  ties 9 per fit, tie residual median 0.5 %; scale spread per run (log10) alone 0.00 -> joint 0.00; bias change 0.024 m/s^2
+== 76f5cdbb01: alone, every frame 8.1 (6.7-9.2), every second frame 8.7 (8.0-9.4)
+   seeds K=2  every frame       : joint    8.0 (6.7-8.7) against the same runs alone 8.1; paired better on 3 of 6; within the alone range
+   seeds K=2  ties 37 per fit, tie residual median 0.6 %; scale spread per run (log10) alone 0.27 -> joint 0.27; bias change 0.012 m/s^2
+   seeds K=3  every frame       : joint    8.1 (7.0-8.7) against the same runs alone 8.1; paired better on 1 of 3; within the alone range
+   seeds K=3  ties 110 per fit, tie residual median 0.5 %; scale spread per run (log10) alone 0.26 -> joint 0.27; bias change 0.013 m/s^2
+   two rates  every frame       : joint    7.4 (5.5-8.7) against the same runs alone 8.1; paired better on 4 of 5; OUTSIDE the alone range
+   two rates  every second frame: joint   12.3 (10.9-13.6) against the same runs alone 8.7; paired better on 0 of 5; OUTSIDE the alone range
+   two rates  ties 12 per fit, tie residual median 2.1 %; scale spread per run (log10) alone 0.35 -> joint 0.35; bias change 0.054 m/s^2

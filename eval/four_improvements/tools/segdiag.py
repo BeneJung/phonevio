@@ -2,7 +2,7 @@ import sys, numpy as np
 from pathlib import Path
 sys.path.insert(0,'scripts')
 from eval_own_vio import _reference
-from phone2vio.evaluate import umeyama
+from phonevio.evaluate import umeyama
 run=Path(sys.argv[1]); ref=_reference(run); tr,pr=ref
 cuts=[float(x) for x in sys.argv[3].split(',')] if len(sys.argv)>3 else []
 for f in sys.argv[2].split(','):

@@ -1,0 +1,13 @@
+1b44435d50 17 Pro       injected  +0 ms: peak +6.5 +8.5 +6.9 -> mean +7.3 ms (spread 0.9); counts relative to the best: -40:91 -20:96 -10:98 0:100 10:97 20:97 30:97 40:95 50:94
+5027634d8d 17 Pro       injected  +0 ms: peak -4.2 +nan -3.5 -> mean -3.8 ms (spread 0.4); counts relative to the best: -40:90 -20:92 -10:95 0:96 10:95 20:96 30:92 40:89 50:86
+74f9907916 17 Pro       injected -15 ms: peak -100.0 -22.0 -15.8 -> mean -45.9 ms (spread 38.3); counts relative to the best: -40:94 -20:100 -10:98 0:96 10:94 20:91 30:91 40:88 50:87
+74f9907916 17 Pro       injected  +0 ms: peak -0.2 -1.7 +0.6 -> mean -0.4 ms (spread 1.0); counts relative to the best: -40:92 -20:96 -10:97 0:100 10:97 20:97 30:93 40:91 50:88
+74f9907916 17 Pro       injected +20 ms: peak +15.0 +20.6 +20.6 -> mean +18.8 ms (spread 2.7); counts relative to the best: -40:86 -20:89 -10:93 0:96 10:100 20:98 30:98 40:95 50:94
+76f5cdbb01 SE (3rd gen) injected -15 ms: peak -11.5 -10.6 -12.4 -> mean -11.5 ms (spread 0.7); counts relative to the best: -40:92 -20:99 -10:100 0:98 10:94 20:90 30:87 40:86 50:84
+76f5cdbb01 SE (3rd gen) injected  +0 ms: peak +2.3 +0.5 +4.6 -> mean +2.5 ms (spread 1.7); counts relative to the best: -40:86 -20:95 -10:97 0:99 10:99 20:95 30:90 40:89 50:87
+76f5cdbb01 SE (3rd gen) injected +20 ms: peak +19.2 +37.6 +12.1 -> mean +23.0 ms (spread 10.8); counts relative to the best: -40:92 -20:88 -10:91 0:96 10:98 20:100 30:99 40:96 50:91
+77140aa721 17 Pro       injected  +0 ms: peak +10.8 +2.4 -2.9 -> mean +3.5 ms (spread 5.6); counts relative to the best: -40:94 -20:98 -10:98 0:99 10:99 20:98 30:95 40:96 50:92
+9559250e9a 17 Pro       injected -15 ms: peak -9.5 -10.8 -8.7 -> mean -9.7 ms (spread 0.8); counts relative to the best: -40:89 -20:99 -10:100 0:99 10:93 20:92 30:86 40:83 50:83
+9559250e9a 17 Pro       injected  +0 ms: peak +6.6 +3.9 +5.0 -> mean +5.2 ms (spread 1.1); counts relative to the best: -40:86 -20:94 -10:97 0:100 10:100 20:96 30:91 40:89 50:86
+9559250e9a 17 Pro       injected +20 ms: peak +22.8 +21.5 +23.4 -> mean +22.6 ms (spread 0.8); counts relative to the best: -40:80 -20:83 -10:89 0:94 10:97 20:100 30:99 40:96 50:89
+c4f26ee668 17 Pro       injected  +0 ms: peak +2675.9 +19.8 +nan -> mean +1347.8 ms (spread 1328.0); counts relative to the best: -40:89 -20:93 -10:93 0:92 10:94 20:97 30:100 40:91 50:96

@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>phonevio recorder</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.4 -apple-system, system-ui, sans-serif; background: #111;
+         color: #eee; display: flex; flex-direction: column; min-height: 100dvh; }
+  video, #result { width: 100%; max-height: 62dvh; object-fit: contain; background: #000; }
+  #result { display: none; background: #fff; }
+  main { padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); flex: 1; display: flex;
+         flex-direction: column; gap: 10px; }
+  button { font: inherit; font-weight: 600; padding: 16px; border: 0; border-radius: 12px;
+           background: #2e7df6; color: #fff; width: 100%; }
+  button.rec { background: #d93025; }
+  button:disabled { background: #444; color: #999; }
+  #status { font-weight: 600; }
+  #stats { font: 13px/1.5 ui-monospace, monospace; color: #aaa; white-space: pre-wrap; }
+  #problems { color: #ffb74d; white-space: pre-wrap; }
+  ol { margin: 0; padding-left: 20px; color: #ccc; }
+</style>
+</head>
+<body>
+<video id="video" playsinline muted autoplay></video>
+<img id="result" alt="trajectory">
+<main>
+  <div id="status">Ready.</div>
+  <ol id="tips">
+    <li>Hold the phone in <b>landscape</b>, rear camera towards a textured scene.</li>
+    <li>First 5 s: slow figure-eight, about 30 cm wide.</li>
+    <li>Then walk slowly for 30-60 s and come back to where you started.</li>
+  </ol>
+  <div id="problems"></div>
+  <div id="stats"></div>
+  <button id="btn">Allow camera and motion sensors</button>
+</main>
+<canvas id="canvas" hidden></canvas>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const video = $("video"), canvas = $("canvas"), btn = $("btn");
+const SHORT_SIDE = 480, MAX_FPS = 20, JPEG_QUALITY = 0.85, FLUSH_MS = 1000;
+
+let state = "idle";          // idle -> preview -> recording -> uploading -> processing -> done
+let session = null, ctx = null, t0 = 0;
+let frameParts = [], frameCount = 0, framesSent = 0, lastFrameT = -1e9, pendingEncodes = 0;
+let dropped = 0, timeSource = "none";
+let imuBuf = [], oriBuf = [], imuCount = 0, imuFirstT = 0, imuLastT = 0, oriSkip = 0;
+let chain = Promise.resolve(), uploadError = null, flushTimer = null, statTimer = null;
+let streamW = 0, streamH = 0;
+
+const perfTime = (t) => (t > 1e12 ? t - performance.timeOrigin : t);  // old browsers: epoch ms
+const setStatus = (s) => { $("status").textContent = s; };
+const problem = (s) => { if (!$("problems").textContent.includes(s)) $("problems").textContent += s + "\n"; };
+
+async function post(path, body, type) {
+  const r = await fetch(path, { method: "POST", body, headers: { "Content-Type": type } });
+  if (!r.ok) throw new Error(path + ": " + r.status + " " + (await r.text()));
+  return r.json();
+}
+
+function onMotion(e) {
+  const a = e.accelerationIncludingGravity, r = e.rotationRate;
+  if (!a || a.x === null || !r || r.alpha === null) return;
+  const t = perfTime(e.timeStamp);
+  if (!imuCount) imuFirstT = t;
+  imuLastT = t; imuCount++;
+  if (state === "recording") imuBuf.push([t, a.x, a.y, a.z, r.alpha, r.beta, r.gamma]);
+}
+
+function onOrientation(e) {
+  if (state !== "recording" || e.beta === null) return;
+  if (oriSkip++ % 10) return;
+  oriBuf.push([perfTime(e.timeStamp), e.alpha, e.beta, e.gamma]);
+}
+
+async function enable() {
+  if (!window.isSecureContext) {
+    problem("This page is not in a secure context, so the browser blocks camera and sensors. Open the https:// address shown on the laptop.");
+    return;
+  }
+  // iOS: must be requested from a tap, before anything is awaited.
+  try {
+    if (typeof DeviceMotionEvent !== "undefined" && DeviceMotionEvent.requestPermission) {
+      const res = await DeviceMotionEvent.requestPermission();
+      if (res !== "granted") { problem("Motion sensor access was denied. Close this tab, reopen the link and tap Allow."); return; }
+      if (DeviceOrientationEvent.requestPermission) await DeviceOrientationEvent.requestPermission().catch(() => {});
+    }
+  } catch (err) { problem("Motion sensor permission failed: " + err.message); return; }
+  window.addEventListener("devicemotion", onMotion);
+  window.addEventListener("deviceorientation", onOrientation);
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 },
+               frameRate: { ideal: 30 } },
+    });
+    video.srcObject = stream;
+    await video.play();
+  } catch (err) {
+    problem("Camera not available: " + err.message + ". Allow camera access for this site and reload.");
+    return;
+  }
+  try { if (navigator.wakeLock) await navigator.wakeLock.request("screen"); } catch (err) { /* optional */ }
+  state = "preview";
+  btn.textContent = "Start recording"; btn.className = "rec";
+  setStatus("Camera ready. Turn the phone to landscape, then start.");
+  statTimer = setInterval(showStats, 500);
+  setTimeout(() => { if (!imuCount) problem("No motion sensor data is arriving. iPhone: Settings > Apps > Safari > Motion & Orientation Access. Android: use Chrome."); }, 2000);
+}
+
+function captureFrame(now, md) {
+  if (state !== "recording") return;
+  schedule();
+  let t = now; let src = "callback";
+  if (md && md.captureTime !== undefined) { t = md.captureTime; src = "captureTime"; }
+  else if (md && md.expectedDisplayTime !== undefined) { t = md.expectedDisplayTime; src = "expectedDisplayTime"; }
+  timeSource = src;
+  if (video.videoWidth !== streamW || video.videoHeight !== streamH) {
+    problem("The phone was rotated during recording; the image size changed. Stop and record again without rotating between portrait and landscape.");
+    return;
+  }
+  if (t - lastFrameT < 1000 / MAX_FPS - 4) return;
+  if (pendingEncodes >= 3) { dropped++; return; }
+  lastFrameT = t;
+  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+  pendingEncodes++;
+  canvas.toBlob((blob) => {
+    pendingEncodes--;
+    if (!blob) { dropped++; return; }
+    const head = new ArrayBuffer(12), dv = new DataView(head);
+    dv.setFloat64(0, t, true); dv.setUint32(8, blob.size, true);
+    frameParts.push(head, blob); frameCount++;
+  }, "image/jpeg", JPEG_QUALITY);
+}
+
+function schedule() {
+  if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(captureFrame);
+  else setTimeout(() => captureFrame(performance.now(), null), 1000 / MAX_FPS);
+}
+
+function flush() {
+  const parts = frameParts, n = parts.length / 2, imu = imuBuf, ori = oriBuf;
+  frameParts = []; imuBuf = []; oriBuf = [];
+  chain = chain.then(async () => {
+    if (uploadError) return;
+    if (n) { await post("/frames?id=" + session, new Blob(parts), "application/octet-stream"); framesSent += n; }
+    if (imu.length || ori.length) await post("/imu?id=" + session, JSON.stringify({ imu, ori }), "application/json");
+  }).catch((err) => { uploadError = err; problem("Upload to the laptop failed: " + err.message + ". Are phone and laptop still on the same network?"); });
+  return chain;
+}
+
+async function startRecording() {
+  streamW = video.videoWidth; streamH = video.videoHeight;
+  if (streamH > streamW) problem("The phone is in portrait. Landscape gives a wider view and tracks better; this recording still works.");
+  const s = SHORT_SIDE / Math.min(streamW, streamH);
+  canvas.width = Math.round(streamW * Math.min(s, 1)); canvas.height = Math.round(streamH * Math.min(s, 1));
+  ctx = canvas.getContext("2d", { alpha: false });
+  const track = video.srcObject.getVideoTracks()[0];
+  try {
+    const r = await post("/start", JSON.stringify({
+      userAgent: navigator.userAgent, streamWidth: streamW, streamHeight: streamH,
+      width: canvas.width, height: canvas.height, settings: track.getSettings(), label: track.label,
+      screenAngle: (screen.orientation && screen.orientation.angle) || 0,
+      timeOrigin: performance.timeOrigin,
+    }), "application/json");
+    session = r.id;
+  } catch (err) { problem("Cannot reach the laptop: " + err.message); return; }
+  frameCount = framesSent = dropped = 0; imuCount = 0; uploadError = null; $("problems").textContent = "";
+  t0 = performance.now(); state = "recording";
+  btn.textContent = "Stop"; $("tips").style.display = "none";
+  flushTimer = setInterval(flush, FLUSH_MS);
+  schedule();
+}
+
+async function stopRecording() {
+  state = "uploading"; btn.disabled = true; btn.textContent = "Sending...";
+  clearInterval(flushTimer);
+  const seconds = (performance.now() - t0) / 1000;
+  await new Promise((r) => setTimeout(r, 300));   // let pending JPEG encodes finish
+  await flush();
+  if (uploadError) { setStatus("Upload failed."); return; }
+  try {
+    await post("/finish?id=" + session, JSON.stringify({
+      frames: frameCount, imu: imuCount, dropped, seconds, timeSource,
+    }), "application/json");
+  } catch (err) { problem("Could not finish: " + err.message); return; }
+  state = "processing"; btn.textContent = "Processing on the laptop";
+  poll();
+}
+
+async function poll() {
+  try {
+    const s = await (await fetch("/status?id=" + session)).json();
+    setStatus(s.message || s.stage);
+    if (s.stage === "done" || s.stage === "failed") {
+      state = "done"; clearInterval(statTimer); $("stats").textContent = s.detail || "";
+      if (s.image) { video.style.display = "none"; $("result").src = "/result?id=" + session; $("result").style.display = "block"; }
+      btn.disabled = false; btn.className = ""; btn.textContent = "Record again";
+      return;
+    }
+  } catch (err) { setStatus("Lost contact with the laptop; the result is shown there."); }
+  setTimeout(poll, 1500);
+}
+
+function showStats() {
+  const imuHz = imuCount > 1 ? (imuCount - 1) / ((imuLastT - imuFirstT) / 1000) : 0;
+  let s = "IMU " + imuHz.toFixed(0) + " Hz";
+  if (state === "recording") {
+    const sec = (performance.now() - t0) / 1000;
+    s = sec.toFixed(0) + " s   " + frameCount + " frames (" + (frameCount / Math.max(sec, 0.1)).toFixed(0) +
+        " fps, " + dropped + " dropped)   sent " + framesSent + "\n" + s + "   " + canvas.width + "x" + canvas.height;
+    setStatus(sec < 5 ? "Recording: slow figure-eight now" : "Recording: walk slowly, end where you started");
+    if (sec > 3 && imuHz > 0 && imuHz < 40) problem("The motion sensors deliver only " + imuHz.toFixed(0) + " Hz; inertial tracking may fail. Close other apps and tabs.");
+  }
+  $("stats").textContent = s;
+}
+
+btn.addEventListener("click", () => {
+  if (state === "idle") enable();
+  else if (state === "preview") startRecording();
+  else if (state === "recording") stopRecording();
+  else if (state === "done") location.reload();
+});
+</script>
+</body>
+</html>

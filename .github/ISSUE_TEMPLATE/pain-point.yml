@@ -29,7 +29,7 @@ body:
     id: command
     attributes:
       label: Exact command
-      placeholder: uv run phone2vio run inbox/2026-11-26-desk
+      placeholder: uv run phonevio run inbox/2026-11-26-desk
     validations:
       required: true
   - type: textarea

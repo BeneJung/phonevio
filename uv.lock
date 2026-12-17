@@ -1418,7 +1418,7 @@ wheels = [
 ]
 
 [[package]]
-name = "phone2vio"
+name = "phonevio"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

@@ -5,14 +5,14 @@ from pathlib import Path
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-from phone2vio.calib import default_calibration
-from phone2vio.checks import WARN, check_image_motion, run_checks
-from phone2vio.configs.orbslam3 import write_orbslam3_yaml
-from phone2vio.importers import load_recording
-from phone2vio.imu_noise import estimate_static
-from phone2vio.recording import Recording
-from phone2vio.selfcalib.gyro_visual import _rotation_ransac, extract_visual_motion
-from phone2vio.simulate import SimConfig, simulate
+from phonevio.calib import default_calibration
+from phonevio.checks import WARN, check_image_motion, run_checks
+from phonevio.configs.orbslam3 import write_orbslam3_yaml
+from phonevio.importers import load_recording
+from phonevio.imu_noise import estimate_static
+from phonevio.recording import Recording
+from phonevio.selfcalib.gyro_visual import _rotation_ransac, extract_visual_motion
+from phonevio.simulate import SimConfig, simulate
 
 
 def test_rotation_ransac_with_outliers():
@@ -77,8 +77,8 @@ def test_yaml_loop_closing(tmp_path):
 
 
 def test_distortion_recovered_from_gyro(tmp_path):
-    from phone2vio.selfcalib.distortion import estimate_for
-    from phone2vio.selfcalib.gyro_visual import calibrate
+    from phonevio.selfcalib.distortion import estimate_for
+    from phonevio.selfcalib.gyro_visual import calibrate
     simulate(tmp_path, SimConfig(duration_s=15.0, td_s=0.035, readout_s=0.024, k1=0.08))
     rec = load_recording(tmp_path)
     _, info = run_checks(rec, decode=False)
@@ -91,7 +91,7 @@ def test_distortion_recovered_from_gyro(tmp_path):
 def _write_synthetic_mono(d: Path, scale_true: float) -> np.ndarray:
     """Hand-held-like motion with known metric trajectory; the 'monocular' file stores the
     positions divided by scale_true. Returns R_imu_cam."""
-    from phone2vio.camera import R_IMU_CAM_REAR
+    from phonevio.camera import R_IMU_CAM_REAR
     rate, T = 200.0, 30.0
     t = np.arange(0, T, 1 / rate)
     p = np.stack([0.4 * np.sin(1.3 * t), 0.3 * np.sin(0.9 * t + 1), 0.15 * np.sin(2.1 * t)], 1)
@@ -116,7 +116,7 @@ def _write_synthetic_mono(d: Path, scale_true: float) -> np.ndarray:
 
 
 def test_monocular_scale_from_accelerometer(tmp_path):
-    from phone2vio.monoscale import estimate_scale
+    from phonevio.monoscale import estimate_scale
     R = _write_synthetic_mono(tmp_path, scale_true=2.5)
     est = estimate_scale(tmp_path / "f_mono.txt", tmp_path / "euroc", R)
     assert est is not None and est.trustworthy, est
@@ -125,7 +125,7 @@ def test_monocular_scale_from_accelerometer(tmp_path):
 
 
 def test_viewer_is_self_contained(tmp_path):
-    from phone2vio.viewer import build_viewer
+    from phonevio.viewer import build_viewer
     _write_synthetic_mono(tmp_path, scale_true=1.0)
     cam = tmp_path / "euroc" / "mav0" / "cam0" / "data"
     cam.mkdir(parents=True)
@@ -140,7 +140,7 @@ def test_viewer_is_self_contained(tmp_path):
 def test_image_measures():
     import cv2
 
-    from phone2vio.checks import (
+    from phonevio.checks import (
         NOISE_MAX,
         REPETITIVE_MAX,
         SHARPNESS_MIN,
@@ -162,7 +162,7 @@ def test_image_measures():
 
 
 def test_periodic_motion_makes_time_offset_ambiguous():
-    from phone2vio.selfcalib.gyro_visual import GyroIntegral, _fit_td_rotation
+    from phonevio.selfcalib.gyro_visual import GyroIntegral, _fit_td_rotation
     t = np.arange(0, 30, 0.005)
     w = np.stack([0.5 * np.sin(2 * np.pi * 2 * t), 0.3 * np.cos(2 * np.pi * 2 * t),
                   0.1 * np.sin(2 * np.pi * 2 * t)], 1)  # one frequency only
@@ -175,9 +175,9 @@ def test_periodic_motion_makes_time_offset_ambiguous():
 
 
 def test_gyro_predicted_blur_and_skew():
-    from phone2vio.camera import R_IMU_CAM_REAR
-    from phone2vio.checks import check_motion_px, predicted_motion_px
-    from phone2vio.video import VideoInfo
+    from phonevio.camera import R_IMU_CAM_REAR
+    from phonevio.checks import check_motion_px, predicted_motion_px
+    from phonevio.video import VideoInfo
     rate = 200.0
     t = np.arange(0, 10, 1 / rate)
     w_cam = np.zeros((len(t), 3))

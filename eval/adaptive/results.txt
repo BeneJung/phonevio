@@ -1,0 +1,88 @@
+# Settings that follow the conditions, 1 Dec 2026 night. Tools beside this file.
+
+## Step 1: oracle against null oracle (oracle.py; runs of seeds 0-2, null from standard seeds 0-14)
+74f9907916: 13 of 13 windows (0 ARKit too fast, 0 short of poses); window error cm: base 8.94, fps15 7.78, rot1 8.89, low40 8.95, ho_sep 9.12
+   best single fps15 7.78; null oracle 7.64 (7.60-7.67); real oracle 6.46 (6.22-6.65) -> PASS
+5027634d8d: 11 of 11 windows (0 ARKit too fast, 0 short of poses); window error cm: base 30.04, fps15 23.80, rot1 30.48, low40 28.30, ho_sep 30.76
+   best single fps15 23.80; null oracle 25.98 (25.50-26.70); real oracle 21.55 (20.14-23.93) -> PASS
+77140aa721: 31 of 31 windows (0 ARKit too fast, 0 short of poses); window error cm: base 3.16, fps15 3.26, rot1 3.03, low40 3.05, ho_sep 3.08
+   best single rot1 3.03; null oracle 2.45 (2.41-2.51); real oracle 2.45 (2.24-2.58) -> fail
+9559250e9a: 6 of 6 windows (0 ARKit too fast, 0 short of poses); window error cm: base 6.20, fps15 8.06, rot1 6.53, low40 7.17, ho_sep 6.20
+   best single base 6.20; null oracle 5.67 (5.58-5.72); real oracle 5.94 (5.73-6.10) -> fail
+76f5cdbb01: 5 of 5 windows (0 ARKit too fast, 0 short of poses); window error cm: base 6.06, fps15 6.81, rot1 5.44, low40 5.69, ho_sep 6.21
+   best single rot1 5.44; null oracle 5.12 (4.50-5.52); real oracle 4.23 (3.63-4.73) -> fail
+
+## Step 1, second reading (winners.py)
+winner by brightness:
+      0-30     42 window-seeds: base 0, fps15 31, rot1 3, low40 6, ho_sep 2; best-per-window / standard error 0.69
+     30-90     24 window-seeds: base 6, fps15 7, rot1 4, low40 3, ho_sep 4; best-per-window / standard error 0.77
+     90-256    99 window-seeds: base 16, fps15 22, rot1 19, low40 26, ho_sep 16; best-per-window / standard error 0.78
+winner by smear px:
+      0-0.5    63 window-seeds: base 11, fps15 25, rot1 7, low40 14, ho_sep 6; best-per-window / standard error 0.76
+    0.5-1.0    63 window-seeds: base 9, fps15 20, rot1 10, low40 15, ho_sep 9; best-per-window / standard error 0.72
+    1.0-99     39 window-seeds: base 2, fps15 15, rot1 9, low40 6, ho_sep 7; best-per-window / standard error 0.73
+
+## Step 2 and the diagnostic (score_step2.py; seeds 20-24; s2_dim* = rule at brightness 20/30/45; s3_odo2 = odometryEvery 2)
+== 74f9907916
+  s2_std       40.3 (35.2-43.5)  breaks   13  fit residual 18.78 mm
+  s2_fps15     27.5 (23.2-30.7)  breaks   11  fit residual 10.68 mm
+  s2_dim30     37.7 (25.9-52.5)  breaks   12  fit residual 11.28 mm, dim switches 6/6/6/6/6
+  s2_dim20     67.9 (30.6-94.4)  breaks   11  fit residual 10.84 mm, dim switches 6/6/6/6/6
+  s2_dim45     30.1 (23.8-39.5)  breaks   11  fit residual 11.44 mm, dim switches 1/1/1/1/1
+  s3_odo2      44.4 (40.6-48.6)  breaks   13  fit residual 16.82 mm
+== 5027634d8d
+  s2_std       95.4 (88.2-103.7)  breaks   39  fit residual 19.02 mm
+  s2_fps15     59.3 (54.2-65.4)  breaks   13  fit residual 18.16 mm
+  s2_dim30     77.2 (70.1-86.4)  breaks   23  fit residual 19.64 mm, dim switches 2/2/2/2/2
+  s2_dim20     83.4 (73.5-93.0)  breaks   22  fit residual 18.00 mm, dim switches 2/2/2/2/2
+  s2_dim45     83.3 (72.2-94.2)  breaks   22  fit residual 17.14 mm, dim switches 2/2/2/2/2
+  s3_odo2      89.9 (86.3-93.9)  breaks   39  fit residual 17.62 mm
+== 77140aa721
+  s2_std       11.4 (10.0-12.8)  breaks    6  fit residual  8.45 mm
+  s2_fps15     11.7 (9.3-14.9)  breaks    7  fit residual  8.98 mm
+  s2_dim30     10.5 (8.9-12.5)  breaks    7  fit residual  8.79 mm, dim switches 4/4/4/4/4
+  s2_dim20     10.3 (7.2-13.4)  breaks    7  fit residual  8.31 mm, dim switches 4/4/4/4/4
+  s2_dim45     11.1 (10.2-13.0)  breaks    6  fit residual  8.92 mm, dim switches 8/8/8/8/8
+== c4f26ee668
+  s2_std        0.2 (0.2-0.2)  breaks    1  fit residual  1.90 mm
+  s2_fps15      0.2 (0.2-0.3)  breaks    1  fit residual  1.76 mm
+  s2_dim30      0.2 (0.2-0.2)  breaks    1  fit residual  1.90 mm, dim switches 0/0/0/0/0
+  s2_dim20      0.2 (0.2-0.2)  breaks    1  fit residual  1.90 mm, dim switches 0/0/0/0/0
+  s2_dim45      0.2 (0.2-0.2)  breaks    1  fit residual  1.90 mm, dim switches 0/0/0/0/0
+== 9559250e9a
+  s2_std        8.1 (7.5-8.8)  breaks    5  fit residual 10.50 mm
+  s2_fps15     11.0 (10.1-11.9)  breaks    7  fit residual  7.74 mm
+  s2_dim30      8.1 (7.5-8.8)  breaks    5  fit residual 10.50 mm, dim switches 0/0/0/0/0
+  s2_dim20      8.1 (7.5-8.8)  breaks    5  fit residual 10.50 mm, dim switches 0/0/0/0/0
+  s2_dim45      8.1 (7.5-8.8)  breaks    5  fit residual 10.50 mm, dim switches 0/0/0/0/0
+== 1b44435d50
+  s2_std        0.8 (0.4-1.0)  breaks    1  fit residual  3.38 mm
+  s2_fps15      0.9 (0.6-1.3)  breaks    1  fit residual  3.58 mm
+  s2_dim30      0.8 (0.4-1.0)  breaks    1  fit residual  3.38 mm, dim switches 0/0/0/0/0
+  s2_dim20      0.8 (0.4-1.0)  breaks    1  fit residual  3.38 mm, dim switches 0/0/0/0/0
+  s2_dim45      0.8 (0.4-1.0)  breaks    1  fit residual  3.38 mm, dim switches 0/0/0/0/0
+== 76f5cdbb01
+  s2_std        8.1 (6.7-9.2)  breaks    4  fit residual 11.26 mm
+  s2_fps15      8.7 (8.0-9.4)  breaks    7  fit residual  8.40 mm
+  s2_dim30      8.1 (6.7-9.2)  breaks    4  fit residual 11.26 mm, dim switches 0/0/0/0/0
+  s2_dim20      8.1 (6.7-9.2)  breaks    4  fit residual 11.26 mm, dim switches 0/0/0/0/0
+  s2_dim45      8.1 (6.7-9.2)  breaks    4  fit residual 11.26 mm, dim switches 0/0/0/0/0
+
+## Step 3: dim shares (dim_share.py)
+74f9907916: 1626 frames read, brightness median 77; under 30: 33.4 %, under 12: 19.8 %
+5027634d8d: 575 frames read, brightness median 20; under 30: 53.2 %, under 12: 46.3 %
+77140aa721: 3587 frames read, brightness median 124; under 30: 10.7 %, under 12: 0.0 %
+c4f26ee668: 145 frames read, brightness median 90; under 30: 0.0 %, under 12: 0.0 %
+9559250e9a: 770 frames read, brightness median 131; under 30: 0.0 %, under 12: 0.0 %
+1b44435d50: 223 frames read, brightness median 142; under 30: 0.0 %, under 12: 0.0 %
+76f5cdbb01: 653 frames read, brightness median 130; under 30: 0.0 %, under 12: 0.0 %
+
+## Step 3: rule K (rule_k.py)
+74f9907916: every frame 40.3 (35.2-43.5) breaks [11, 9, 13, 14, 14]; every 2nd 27.5 (23.2-30.7) breaks [13, 14, 10, 11, 11]; K picks every 2nd on 3 of 5 seeds -> 33.6 (23.2-43.0); better fixed: every 2nd; stable: False
+5027634d8d: every frame 95.4 (88.2-103.7) breaks [38, 39, 41, 39, 43]; every 2nd 59.3 (54.2-65.4) breaks [13, 13, 12, 13, 17]; K picks every 2nd on 5 of 5 seeds -> 59.3 (54.2-65.4); better fixed: every 2nd; stable: True
+77140aa721: every frame 11.4 (10.0-12.8) breaks [7, 6, 6, 6, 7]; every 2nd 11.7 (9.3-14.9) breaks [10, 7, 9, 6, 7]; K picks every 2nd on 0 of 5 seeds -> 11.4 (10.0-12.8); better fixed: every frame; stable: True
+c4f26ee668: every frame 0.2 (0.2-0.2) breaks [1, 1, 1, 1, 1]; every 2nd 0.2 (0.2-0.3) breaks [1, 1, 1, 1, 1]; K picks every 2nd on 0 of 5 seeds -> 0.2 (0.2-0.2); better fixed: every frame; stable: True
+9559250e9a: every frame 8.1 (7.5-8.8) breaks [5, 5, 5, 4, 5]; every 2nd 11.0 (10.1-11.9) breaks [7, 7, 7, 7, 7]; K picks every 2nd on 0 of 5 seeds -> 8.1 (7.5-8.8); better fixed: every frame; stable: True
+1b44435d50: every frame 0.8 (0.4-1.0) breaks [1, 1, 1, 1, 1]; every 2nd 0.9 (0.6-1.3) breaks [1, 1, 1, 1, 1]; K picks every 2nd on 0 of 5 seeds -> 0.8 (0.4-1.0); better fixed: every frame; stable: True
+76f5cdbb01: every frame 8.1 (6.7-9.2) breaks [4, 4, 4, 4, 4]; every 2nd 8.7 (8.0-9.4) breaks [7, 8, 8, 7, 7]; K picks every 2nd on 0 of 5 seeds -> 8.1 (6.7-9.2); better fixed: every frame; stable: True
+mean over the seven: K 17.35 cm, standard 23.47 cm; geometric mean ratio K/standard 0.910

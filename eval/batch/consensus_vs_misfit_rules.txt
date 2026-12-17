@@ -1,0 +1,14 @@
+Fixed 2 Dec 2026 before the first scan (only one run at offset 0 had been looked at, to check the script):
+Two readings of the same runs, per recording, parameter and seed:
+ consensus: fitting points of the odometry, summed over frames; peak = parabola through the candidates within 12 % of the
+            highest count (at least 4, opening downward, peak inside the range), as for the readout time on 1 Dec.
+ residual:  J = 1/2 (picture error per observation) x (mean number of observations over the candidates) + the IMU's part of the
+            whole fit's error; lowest point = parabola through the lowest candidate and two neighbours on either side;
+            none if the lowest candidate is the first or last, or the parabola opens downward.
+Candidates: delay offset -30..30 ms by 5 (added to the delay the pass found); readout -30..40 ms by 5; k1 -0.12..0.12 by 0.02.
+"Agree": within 3 ms (delay, readout), within 0.02 (k1), on the mean of three seeds.
+Known answer for the delay only: offset 0, good to about 3 ms (gyro-against-tracks estimate, and ARKit's rows against the gyro,
+which reads no picture). A reading passes on the delay if it is within 3 ms of 0 on at least four of the five recordings whose
+delay is trusted. No known answer for readout and k1: there only agreement of the two readings and across recordings of one phone.
+Putting a known value in (as on 1 Dec for the readout) is not repeated as a proof: correcting by c what was put in as x is, by
+construction, the same as correcting by c - x, so any reading that scans candidates moves by x. It shows that a peak can be located, not that it is unbiased.

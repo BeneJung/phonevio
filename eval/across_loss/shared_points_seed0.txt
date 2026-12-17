@@ -1,0 +1,55 @@
+frame 249: 3 of 48 new points were placed in the map before
+frame 270: 6 of 56 new points were placed in the map before; size 2.025 of the guessed one, misfit 0.007 of their depth
+frame 430: 4 of 37 new points were placed in the map before
+frame 819: 10 of 43 new points were placed in the map before; size 1.164 of the guessed one, misfit 0.088 of their depth
+frame 960: 14 of 37 new points were placed in the map before; size 1.070 of the guessed one, misfit 0.079 of their depth
+frame 985: 11 of 106 new points were placed in the map before; size 0.570 of the guessed one, misfit 0.104 of their depth
+frame 1129: 0 of 78 new points were placed in the map before
+frame 1365: 1 of 141 new points were placed in the map before
+frame 1425: 9 of 225 new points were placed in the map before; size 0.276 of the guessed one, misfit 0.076 of their depth
+frame 1436: 5 of 70 new points were placed in the map before
+frame 1444: 0 of 70 new points were placed in the map before
+frame 1476: 1 of 38 new points were placed in the map before
+frame 1518: 1 of 28 new points were placed in the map before
+frame 1543: 11 of 50 new points were placed in the map before; size 2.271 of the guessed one, misfit 0.248 of their depth
+frame 714: 0 of 244 new points were placed in the map before
+frame 871: 5 of 98 new points were placed in the map before
+frame 1044: 7 of 40 new points were placed in the map before; size 1.222 of the guessed one, misfit 0.026 of their depth
+frame 1567: 9 of 69 new points were placed in the map before; size 0.790 of the guessed one, misfit 0.173 of their depth
+frame 3394: 7 of 70 new points were placed in the map before; size 1.174 of the guessed one, misfit 0.049 of their depth
+frame 63: 8 of 54 new points were placed in the map before; size 1.516 of the guessed one, misfit 0.033 of their depth
+frame 123: 31 of 103 new points were placed in the map before; size 0.833 of the guessed one, misfit 0.141 of their depth
+frame 180: 0 of 30 new points were placed in the map before
+frame 185: 2 of 64 new points were placed in the map before
+frame 206: 6 of 71 new points were placed in the map before; size 0.577 of the guessed one, misfit 0.083 of their depth
+frame 228: 0 of 39 new points were placed in the map before
+frame 254: 1 of 23 new points were placed in the map before
+frame 257: 0 of 97 new points were placed in the map before
+frame 270: 6 of 52 new points were placed in the map before; size 1.161 of the guessed one, misfit 0.118 of their depth
+frame 285: 2 of 37 new points were placed in the map before
+frame 300: 5 of 79 new points were placed in the map before
+frame 304: 5 of 44 new points were placed in the map before
+frame 374: 0 of 31 new points were placed in the map before
+frame 450: 0 of 45 new points were placed in the map before
+frame 468: 2 of 31 new points were placed in the map before
+frame 501: 0 of 37 new points were placed in the map before
+frame 540: 0 of 31 new points were placed in the map before
+frame 566: 1 of 25 new points were placed in the map before
+frame 579: 4 of 25 new points were placed in the map before
+frame 583: 2 of 40 new points were placed in the map before
+frame 588: 9 of 138 new points were placed in the map before; size 1.262 of the guessed one, misfit 0.024 of their depth
+frame 644: 0 of 31 new points were placed in the map before
+frame 721: 9 of 49 new points were placed in the map before; size 0.878 of the guessed one, misfit 0.059 of their depth
+frame 831: 1 of 79 new points were placed in the map before
+frame 845: 0 of 97 new points were placed in the map before
+frame 922: 6 of 143 new points were placed in the map before; size 0.651 of the guessed one, misfit 0.045 of their depth
+frame 937: 25 of 175 new points were placed in the map before; size 1.856 of the guessed one, misfit 0.047 of their depth
+frame 970: 9 of 48 new points were placed in the map before; size 0.672 of the guessed one, misfit 0.051 of their depth
+frame 995: 0 of 92 new points were placed in the map before
+frame 1006: 3 of 54 new points were placed in the map before
+frame 1011: 0 of 81 new points were placed in the map before
+frame 1022: 0 of 37 new points were placed in the map before
+frame 1095: 0 of 48 new points were placed in the map before
+frame 185: 1 of 59 new points were placed in the map before
+frame 383: 0 of 42 new points were placed in the map before
+frame 689: 3 of 59 new points were placed in the map before

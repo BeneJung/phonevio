@@ -1,0 +1,8 @@
+Fixed 3 Dec 2026 before the first run of the test. Seen before: the scan's column at k1 = 0.02 (not a test), and seed 20 of
+estimateCamera=1 on the six recordings (9559 7.0 -> 6.6, loop 9.4 -> 9.1, 149 s 11.2 -> 10.4, SE 5.0 -> 5.5, dim 14.4 -> 13.8, dark 20.0 -> 19.7).
+A. Fixed distortion: 17 Pro k1 = 0.012 (mean of the scan's misfit reading on its four trusted recordings), SE k1 = 0.008. Null: the same size, wrong sign.
+B. Readout time and k1 as unknowns of the whole fit (estimateCamera=1); no null of its own, read against A's.
+Held out: 1b44435d50 (17 Pro, good light), in none of the scans, not looked at with any of this.
+Pass, for A and for B: (1) no good-light recording (9559, loop, 149 s, SE, 1b44) worse than without by more than 0.3 cm on any seed;
+(2) at least three of the four good-light 17 Pro recordings better by more than 0.3 cm on every seed; (3) for A: better than the wrong sign on those.
+Dim and dark are reported, not judged (the fit is unsteady there). B has already failed (1) on the SE at seed 20; it is run to the end all the same.

@@ -1,0 +1,50 @@
+== 74f9907916: 10 runs; odometry (located frames) median 4.87 deg, 95 % 9.22, worst 24.04; gyro alone median 5.10, 95 % 11.13, worst 12.31
+   split: odometry heading median 3.65 deg, tilt 2.68; gyro alone heading 4.72, tilt 2.42
+   brightness   0-15 : odometry median  5.01 deg (2615 frames), gyro alone  5.65
+   brightness  15-30 : odometry median  4.66 deg (1273 frames), gyro alone  3.44
+   brightness  30-90 : odometry median  4.51 deg (2187 frames), gyro alone  2.93
+   brightness  90-256: odometry median  4.95 deg (5875 frames), gyro alone  5.26
+   std   : odometry median per run 6.02, 7.72, 4.84, 5.64, 4.95; gyro alone 5.10
+   fps15 : odometry median per run 4.51, 4.21, 3.25, 3.60, 3.20; gyro alone 5.10
+== 5027634d8d: 10 runs; odometry (located frames) median 7.26 deg, 95 % 25.28, worst 33.10; gyro alone median 4.71, 95 % 10.77, worst 12.76
+   split: odometry heading median 6.09 deg, tilt 2.58; gyro alone heading 4.39, tilt 2.48
+   brightness   0-15 : odometry median  6.38 deg (2991 frames), gyro alone  4.58
+   brightness  15-30 : odometry median  6.49 deg (260 frames), gyro alone  8.31
+   brightness  30-90 : odometry median  7.82 deg (841 frames), gyro alone  3.83
+   brightness  90-256: odometry median  8.00 deg (2432 frames), gyro alone  7.36
+   std   : odometry median per run 7.52, 7.94, 21.56, 10.56, 9.22; gyro alone 4.65
+   fps15 : odometry median per run 1.85, 2.04, 1.62, 1.15, 2.10; gyro alone 4.85
+== 77140aa721: 10 runs; odometry (located frames) median 2.29 deg, 95 % 6.55, worst 12.23; gyro alone median 16.26, 95 % 27.97, worst 30.59
+   split: odometry heading median 1.47 deg, tilt 1.32; gyro alone heading 14.91, tilt 6.30
+   brightness   0-15 : odometry median  2.89 deg (255 frames), gyro alone 12.41
+   brightness  15-30 : odometry median  1.26 deg (2650 frames), gyro alone 10.12
+   brightness  30-90 : odometry median  1.85 deg (3746 frames), gyro alone 11.37
+   brightness  90-256: odometry median  2.58 deg (20037 frames), gyro alone 18.59
+   std   : odometry median per run 2.66, 2.15, 2.68, 1.55, 1.98; gyro alone 16.27
+   fps15 : odometry median per run 1.96, 2.84, 2.26, 2.90, 2.38; gyro alone 16.25
+== c4f26ee668: 10 runs; odometry (located frames) median 0.33 deg, 95 % 0.64, worst 0.77; gyro alone median 0.96, 95 % 1.82, worst 1.94
+   split: odometry heading median 0.18 deg, tilt 0.20; gyro alone heading 0.46, tilt 0.83
+   brightness  30-90 : odometry median  0.32 deg (545 frames), gyro alone  0.91
+   brightness  90-256: odometry median  0.34 deg (490 frames), gyro alone  1.02
+   std   : odometry median per run 0.37, 0.37, 0.37, 0.32, 0.37; gyro alone 0.96
+   fps15 : odometry median per run 0.18, 0.35, 0.34, 0.35, 0.33; gyro alone 0.94
+== 9559250e9a: 10 runs; odometry (located frames) median 1.11 deg, 95 % 2.09, worst 2.88; gyro alone median 2.39, 95 % 4.18, worst 4.56
+   split: odometry heading median 0.51 deg, tilt 0.90; gyro alone heading 2.09, tilt 1.22
+   std   : odometry median per run 1.08, 1.12, 1.07, 0.91, 1.02; gyro alone 2.39
+   fps15 : odometry median per run 1.17, 1.08, 1.31, 1.16, 1.17; gyro alone 2.39
+== 1b44435d50: 10 runs; odometry (located frames) median 0.50 deg, 95 % 1.26, worst 1.42; gyro alone median 0.77, 95 % 1.51, worst 1.64
+   split: odometry heading median 0.31 deg, tilt 0.40; gyro alone heading 0.61, tilt 0.45
+   std   : odometry median per run 0.49, 0.55, 0.58, 0.71, 0.77; gyro alone 0.78
+   fps15 : odometry median per run 0.39, 0.38, 0.43, 0.43, 0.35; gyro alone 0.77
+== 76f5cdbb01: 10 runs; odometry (located frames) median 2.73 deg, 95 % 3.97, worst 4.74; gyro alone median 1.13, 95 % 1.93, worst 2.20
+   split: odometry heading median 2.13 deg, tilt 1.40; gyro alone heading 0.48, tilt 1.05
+   std   : odometry median per run 2.97, 2.04, 2.88, 2.68, 3.08; gyro alone 1.13
+   fps15 : odometry median per run 3.27, 2.78, 2.92, 3.08, 2.64; gyro alone 1.13
+== ae44866562: 10 runs; odometry (located frames) median 4.60 deg, 95 % 12.94, worst 21.38; gyro alone median 13.29, 95 % 24.55, worst 26.36
+   split: odometry heading median 2.92 deg, tilt 2.71; gyro alone heading 12.07, tilt 4.63
+   brightness   0-15 : odometry median  4.83 deg (2209 frames), gyro alone  6.20
+   brightness  15-30 : odometry median  4.72 deg (909 frames), gyro alone  3.57
+   brightness  30-90 : odometry median  3.72 deg (8317 frames), gyro alone 13.17
+   brightness  90-256: odometry median  5.01 deg (21625 frames), gyro alone 16.79
+   std   : odometry median per run 3.50, 4.66, 4.11, 3.70, 4.15; gyro alone 13.29
+   fps15 : odometry median per run 5.52, 5.96, 5.20, 6.51, 6.91; gyro alone 13.28

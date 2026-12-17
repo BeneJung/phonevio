@@ -1,0 +1,22 @@
+frame 26 (0.87 s): map segment 0 started from frame 0 with 166 points
+frame 181 (6.04 s): map lost, coasting
+frame 185: orientation corrected by 0.01 deg over 0.13 s
+frame 185 (6.17 s): map segment 1 started from frame 181 with 59 points
+frame 299 (9.97 s): map lost, coasting
+frame 383: orientation corrected by 1.07 deg over 1.13 s
+frame 383 (12.77 s): map segment 2 started from frame 349 with 42 points
+frame 685 (22.84 s): map lost, coasting
+frame 689: orientation corrected by 0.01 deg over 0.07 s
+frame 689 (22.98 s): map segment 3 started from frame 687 with 59 points
+rejoin map 1 at 6.04 s (old map 0 ends 6.00 s, loss 0.03 s): 0 of 7 frames located in the old map (pairs: old points per A median 118, too few 7; of them in B's picture median 0; matches median 0, too few 35; too few fitting 0; misfit or turned 0)
+rejoin map 2 at 11.64 s (old map 1 ends 9.94 s, loss 1.70 s): 0 of 8 frames located in the old map (pairs: old points per A median 104, too few 0; of them in B's picture median 3; matches median 2, too few 48; too few fitting 0; misfit or turned 0)
+rejoin map 3 at 22.91 s (old map 2 ends 22.81 s, loss 0.10 s): 0 of 6 frames located in the old map (pairs: old points per A median 132, too few 0; of them in B's picture median 0; matches median 0, too few 36; too few fitting 0; misfit or turned 0)
+rejoin: 0 of 3 losses joined
+gap 6.00-6.04 s (0.03 s) bridged by the accelerometer: moved 0.015 m, end velocity off by 0.04 m/s (taken out)
+gap 9.94-11.64 s (1.70 s) bridged by the accelerometer: moved 0.419 m, end velocity off by 0.20 m/s (taken out)
+gap 22.81-22.91 s (0.10 s) bridged by the accelerometer: moved 0.070 m, end velocity off by 0.18 m/s (taken out)
+camera delay 16.84 ms (trusted; halves 17.52 and 16.32 ms, correlation 0.964, residual 0.2906 rad/s, 381 pairs); used 16.84 ms
+start to end 0.461 m
+fitting points in all frames 67900, located frames 714
+766 frames at 240 rows; tracking 3.3 s (4.3 ms per frame), odometry and fit 0.38 s; path 9.59 m
+metres from alignment, maps 4, by vision 93.2 %, points 4241, keyframes 153, 0.38 s

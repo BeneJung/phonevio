@@ -1,6 +1,6 @@
 import numpy as np
 
-from phone2vio.vio.vo import locate, translation_direction, triangulate
+from phonevio.vio.vo import locate, translation_direction, triangulate
 
 
 def _scene(rng, n=80):

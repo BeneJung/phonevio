@@ -1,0 +1,58 @@
+# Sequences and sets of `phonevio bench` (docs/OUR_VIO_VS_ORBSLAM3_PLAN.md, step 0).
+# A sequence is the folder <root>/<folder> (root: code/runs or PHONEVIO_BENCH_ROOT) with euroc/,
+# recording/, orbslam3.yaml and reference_tum.txt (src/phonevio/bench.py). eval/bench/prepare.py
+# writes them for EuRoC and TUM-VI; the phone recordings come from `phonevio run`.
+# kind: euroc | tumvi | phone. start_end: a walk that ends on the marked spot it started from.
+
+sequences:
+  # EuRoC, all eleven (ASL format; ground truth from state_groundtruth_estimate0)
+  MH_01: {folder: euroc-MH_01_easy}
+  MH_02: {folder: euroc-MH_02_easy}
+  MH_03: {folder: euroc-MH_03_medium}
+  MH_04: {folder: euroc-MH_04_difficult}
+  MH_05: {folder: euroc-MH_05_difficult}
+  V1_01: {folder: euroc-V1_01_easy}
+  V1_02: {folder: euroc-V1_02_medium}
+  V1_03: {folder: euroc-V1_03_difficult}
+  V2_01: {folder: euroc-V2_01_easy}
+  V2_02: {folder: euroc-V2_02_medium}
+  V2_03: {folder: euroc-V2_03_difficult}
+  # TUM-VI rooms, 512 px (motion capture over the whole length)
+  room1: {folder: tumvi-room1, kind: tumvi}
+  room2: {folder: tumvi-room2, kind: tumvi}
+  room3: {folder: tumvi-room3, kind: tumvi}
+  room4: {folder: tumvi-room4, kind: tumvi}
+  room5: {folder: tumvi-room5, kind: tumvi}
+  room6: {folder: tumvi-room6, kind: tumvi}
+  # The test set's phone recordings (OWN_VIO.md, "Test set"); references are ARKit or
+  # ORB-SLAM3 there, so only for information
+  advio-15: {kind: phone}
+  9559250e9a: {kind: phone}
+  76f5cdbb01: {kind: phone}
+  iphone-lego1: {kind: phone}
+  iphone-lego2: {kind: phone}
+  iphone-lego3: {kind: phone}
+  iphone-pots1: {kind: phone}
+  iphone-pots2: {kind: phone}
+  # Other recordings of the team (data/raw)
+  5027634d8d: {kind: phone}
+  74f9907916: {kind: phone}
+  77140aa721: {kind: phone}
+  c4f26ee668: {kind: phone}
+  ae44866562: {kind: phone}
+  1b44435d50: {kind: phone}
+
+sets:
+  # after every change, about half an hour with two jobs at a time
+  quick: [MH_01, V1_01, room1, 76f5cdbb01, 9559250e9a, iphone-pots1]
+  euroc: [MH_01, MH_02, MH_03, MH_04, MH_05, V1_01, V1_02, V1_03, V2_01, V2_02, V2_03]
+  tumvi: [room1, room2, room3, room4, room5, room6]
+  phones: [advio-15, 9559250e9a, 76f5cdbb01, iphone-lego1, iphone-lego2, iphone-lego3,
+           iphone-pots1, iphone-pots2, 5027634d8d, 74f9907916, 77140aa721, c4f26ee668,
+           ae44866562, 1b44435d50]
+  # before every decision
+  full: [MH_01, MH_02, MH_03, MH_04, MH_05, V1_01, V1_02, V1_03, V2_01, V2_02, V2_03,
+         room1, room2, room3, room4, room5, room6,
+         advio-15, 9559250e9a, 76f5cdbb01, iphone-lego1, iphone-lego2, iphone-lego3,
+         iphone-pots1, iphone-pots2, 5027634d8d, 74f9907916, 77140aa721, c4f26ee668,
+         ae44866562, 1b44435d50]
