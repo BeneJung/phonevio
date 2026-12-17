@@ -85,6 +85,7 @@ reasoning and the numbers. Steps before 27 Nov 2026 carry no date in this log.
 | 5-6 Dec | The plain port in the app | ORB-SLAM3 is the comparison method of the course, so it must be ORB-SLAM3 as published | options and speed-ups of our own that interim versions of the port had were removed again; the guards where upstream crashes, hangs or is undefined stay ("The plain port in the app") |
 | 7 Dec | Checks of the plain port against upstream ORB-SLAM3 | the user: the checks must compare with normal upstream 4452a3c, not with a C++ build that had guards too | build recipe in the app (`scripts/orbslam3_upstream`), every check but atlas-files run once against it: the same results wherever upstream is defined; every difference is a guard or a listed deviation (crashes in `UpdateFrameIMU` and `ChangeParent(NULL)`, undefined reads); the open V1_01 frame-0 difference explained; recordings missing, so EuRoC substitutes and no stall cases ("Checks of the plain port against upstream ORB-SLAM3") |
 | 7 Dec | Project structure cleaned up | the user: a clean structure, clean commit history, and clear what belongs to the course | app renamed to PhoneVIO in folders and Xcode project; unpushed history of both repositories in themed commits; leftovers removed ("Project structure cleaned up") |
+| 10 Dec 2026 | App Store build without ORB-SLAM3 | ORB-SLAM3's authors did not agree to its use in the App Store | configuration Store in the app (Archive only): port and vocabulary left out; Debug/Release unchanged (app commit cc439b0) |
 
 ## Open items (as of 1 Dec 2026)
 
@@ -6989,6 +6990,17 @@ commit history, and clear what is part of the course project.
 
 **Not checked.** The app was not run on a phone after the rename (OPEN_ITEMS 1). `code/runs` was
 already missing before the clean-up (OPEN_ITEMS 4).
+
+## App Store build without ORB-SLAM3 (10 Dec 2026)
+
+The authors of ORB-SLAM3 did not agree to its use in the App Store, so the store upload must not
+contain ORB-SLAM3 (our plain 1:1 Swift port) or ORBvoc.bin. Decided on 10 Dec: the code stays
+in the app repository, local builds keep ORB-SLAM3, and only the archive for the store leaves it out.
+The app has a build configuration Store (copy of Release, `STORE_BUILD`, port files and vocabulary
+excluded); the shared scheme archives with it. Calls into the port from outside it are in
+`#if !STORE_BUILD`. Both the Store and the normal build compile for the simulator; the Store app
+holds no port code and no vocabulary (18 MB). Details: app `docs/APP_STORE.md`, commit cc439b0.
+Published under Benedikt's personal Apple Developer account.
 
 ## State at the end of 1 Dec 2026
 
