@@ -7034,9 +7034,28 @@ the other six within 0.5. In the app, the lean branch also drops "two rates join
 (on by default in the full app), which changes the result of recordings with dim stretches that
 are less than 20 % dim (77140aa721, ae44866562).
 
-**Decision.** For the submission the lean app, with `lowAngleBelow` back at 0 (13 Dec: "All
-off"). The full app stays as tag `full-1.0.1-b5` and branch `full` of the app repository; the
+**Decision (user, 17 Dec).** For the submission the lean app, but with the full app's results:
+pre-roll and "two rates joined by the light" stay in, `lowAngleBelow` back at 0. Done on the app
+branch `lean-submission` (Oscar's `oscar/app-cleanup` with `main` merged in, then those three
+put back). Its `final_check` is byte-identical to the full one's on all 8 recordings with the
+default settings, pre-roll included; with `join=1` (the pass as the app runs it) it equals the
+full app's join on 77140aa721 and ae44866562 and its 15 fps run on 5027634d8d and 74f9907916.
+Without a live map before the record button (the lean app starts it with the recording), the
+pre-roll keeps the last 10 s; the full app kept what its map built on (8.7 s on ae44866562).
+The full app stays as tag `full-1.0.1-b5` and branch `full` of the app repository; the
 comparison with ORB-SLAM3 is made locally with `phonevio compare` or `phonevio bench`.
+
+**Pre-roll and the join measured** (5 seeds, SE3 ATE against ARKit, cm, mean and range; ARKit
+is not ground truth):
+
+| recording | neither | join only | pre-roll only | both (full app) |
+|---|---|---|---|---|
+| 77140aa721 (no pre-roll) | 5.84 (5.82-5.87) | 6.69 (6.34-7.00) | | |
+| ae44866562 | 7.33 (7.27-7.38) | 7.35 (7.08-7.86) | 8.90 (8.87-8.95) | 8.52 (8.16-9.07) |
+
+Against ARKit both are about 1 cm worse here, and the join spreads more over the seeds. Two
+recordings and an ARKit reference are too little to remove them: kept, as decided, and to be
+measured against ground truth.
 
 ## State at the end of 1 Dec 2026
 
