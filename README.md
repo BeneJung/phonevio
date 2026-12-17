@@ -11,13 +11,13 @@ VAMR mini-project 2026, University of Zurich. Status and open work: [docs/PLAN.m
 
 ## Reproduce it step by step
 
-Three stages; each works without the next. Times are from a MacBook Pro M2 Pro.
+Three stages; each works without the next. Times are from a MacBook Pro M2 Pro unless noted.
 
 | Stage | You need | Time | What you should see at the end |
 |---|---|---|---|
-| 1 The pipeline on a public recording | A Mac or Linux computer, Docker, uv | 25 min the first time (20-25 of them build the ORB-SLAM3 image), 2 min after | A trajectory plot opens; the terminal prints the error against ARKit (6-16 cm) |
+| 1 The pipeline on a public recording | A Mac or Linux computer, Docker, uv | 10-25 min the first time (most of it builds the ORB-SLAM3 image: 20-25 min on an M2 Pro, about 7 min on an M5 Pro), 2 min after | A trajectory plot opens; the terminal prints the error against ARKit (6-16 cm) |
 | 2 Your own recording through the pipeline | Stage 1 and an iPhone with the app of stage 3, or a Pro iPhone with Stray Scanner from the App Store | 5 min | `runs/<session>/viewer.html` with your path |
-| 3 Everything on the phone | A Mac with Xcode, an Apple ID (a free one will do), an iPhone on iOS 15 or later, a cable | 20-30 min the first time | The map grows on the screen while you record; a result page with the path in metres afterwards |
+| 3 Everything on the phone | A Mac with Xcode, an Apple ID (a free one will do), an iPhone on iOS 18.6 or later, a cable | 20-30 min the first time | The map grows on the screen while you record; a result page with the path in metres afterwards |
 
 1. **Stage 1** is [Quick start](#quick-start) below: five commands, no phone.
 2. **Stage 2** is [Your own recording](#your-own-recording).
@@ -35,7 +35,7 @@ and git. macOS (Apple Silicon or Intel) and Linux; Windows through WSL2 is untes
 git clone https://github.com/BeneJung/phonevio.git phonevio && cd phonevio
 uv sync                      # Python environment, about 30 s
 uv run phonevio doctor      # checks Docker, memory, disk, tools
-uv run phonevio setup       # builds the ORB-SLAM3 image, once, 20-25 min on an M2 Pro
+uv run phonevio setup       # builds the ORB-SLAM3 image, once, 20-25 min on an M2 Pro, ~7 on an M5 Pro
 uv run phonevio demo        # downloads a public iPhone recording (55 MB) and runs everything
 ```
 
