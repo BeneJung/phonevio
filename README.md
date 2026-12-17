@@ -187,6 +187,8 @@ The checks end with one line for the four assumptions visual odometry rests on (
 lecture 1): illumination, static scene, texture, overlap.
 
 Single steps: `phonevio check <session>`, `phonevio selfcalib <session>`.
+Thresholds, acceptance rules, the run folder and how each step was checked:
+[docs/PIPELINE.md](docs/PIPELINE.md).
 
 **Which odometry** (`--engine`). `orbslam3` (the default) runs ORB-SLAM3 in Docker. `own`
 runs `src/phonevio/vio`, the Python prototype of our own odometry as of 27 Nov 2026, without
