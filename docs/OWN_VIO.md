@@ -90,6 +90,7 @@ reasoning and the numbers. Steps before 27 Nov 2026 carry no date in this log.
 | 17 Dec 2026 | One command to compare methods on a recording; the lean app checked | the user: always be able to compare a recording against ORB-SLAM3 locally, also once the app no longer holds it; is the lean app really the same | `phonevio compare`; lean pass byte-identical to the full app on 8 recordings only with pre-roll off and `lowAngleBelow` back at 0; ORB-SLAM3 (native C++) loses 74f9 entirely |
 | 18 Dec 2026 | Lean app: live map from the camera screen, computing during the recording on | the user: computing during the recording in and on by default; the live map runs from when the camera opens but is shown only from the record button, with the points seen again | both in `lean-submission` (PR 3); pass byte-identical on 8 recordings; replayed on the Mac, the pass from the lanes taken while recording gives the same bytes on 4 of 4; the join now keeps a piece's own HEVC parameter sets; after the stop the whole fit still takes most of the time |
 | 21 Dec 2026 | Ground-truth gaps left out of the scores | Oscar: TUM-VI's motion capture has gaps, and scoring drew a straight line across them (room2: 10.5 to 2.35 cm without) | room1: Our VIO 4.3 to 2.0 cm, ORB-SLAM3 4.3 to 1.9; EuRoC unchanged (no gaps); `near_reference` in `bench.py`, `score.py`, `evaluate.py`; report updated |
+| 21 Dec 2026 | The RPG toolbox's scores beside ours: 4-DoF ATE and relative error | the user: measure as the RPG toolbox and VIO papers do, not only SE3 and one-point drift | `bench` scores `ate4` and `rpe` beside the old ones; gravity of ORB-SLAM3's output fitted from its poses and the accelerometer; EuRoC/TUM-VI references now carry orientations; Our VIO pass MH_01 6.3 SE3 / 7.1 4-DoF cm, 0.78 % relative; Hilti checked, not downloaded |
 
 ## Open items (as of 1 Dec 2026)
 
@@ -7124,6 +7125,81 @@ from the calibration (5 seeds, `leverX/Y/Z` of `lever_arm.txt`): 1.91 cm (1.89-1
 on each sequence (room1 now 0.1 cm apart instead of equal). Report: Table 2's room1 row, the
 figure (`report/fig_traj_scores.md`), the abstract's range and the lever-arm sentence. Scores
 of ARKit comparisons (phone recordings) change only where ARKit's reference has gaps; not checked.
+
+## The RPG toolbox's scores beside ours (21 Dec 2026)
+
+The user: our numbers should be the ones the RPG toolbox (rpg_trajectory_evaluation; Zhang
+and Scaramuzza 2018, "A Tutorial on Quantitative Trajectory Evaluation for Visual(-Inertial)
+Odometry") computes, as VIO papers report them, and not only the SE3 ATE and the drift at one
+point. Both are now in `phonevio bench` (`bench.score_run`), beside the old scores, which stay
+as they were (the gate still uses the SE3 ATE). Tests: `tests/test_vio_metrics.py`.
+
+- **4-DoF ATE** (`ate4`, cm): ATE RMSE after aligning only yaw and translation
+  (`evaluate.align_4dof`, the toolbox's `posyaw`). A VIO observes gravity, so a tilted path is
+  an error that SE3 alignment hides. It needs the up direction in both frames. Reference: z for
+  EuRoC and TUM-VI, y for ARKit (`bench.REFERENCE_UP`, `up:` in `sets.yaml`). EuRoC's ground
+  truth is level: its own orientation and bias with the accelerometer give up within 0.002 deg
+  (MH_01) and 0.07 deg (V1_01) of z. Trajectory: ORB-SLAM3 writes its poses relative to the
+  first keyframe of its map, which is not level (MH_01: z tilted 132 deg against the ground
+  truth's), so its gravity is lost. `evaluate.gravity_up` fits it back from the trajectory's
+  poses and the export's accelerometer: per window of +-0.5 s, the second difference of the IMU
+  positions equals the triangle-weighted integral of R f, linear in scale, bias and gravity;
+  least squares, then again without windows above 3x the median residual. Same procedure for
+  every method. Checks: on EuRoC's ground truth it finds gravity within 0.002 deg and the ground
+  truth's own bias (MH_01: -0.029 0.137 0.078 against -0.026 0.137 0.076 m/s^2); on Our VIO's
+  pass, which writes a level frame, within 0.02-0.03 deg of its own z; for the port it gives
+  the same tilt as the SE3 alignment with the ground truth (132.4 against 132.6 deg). The mean
+  of R f alone (no bias) was 0.7 and 1.8 deg off on MH_01 and V1_01. Camera paths are moved to
+  the IMU with the lever arm first (without: room1 |g| 10.0, scale 0.93; with: 9.85, 1.00).
+  Where no plausible gravity comes out (|g| more than 0.5 m/s^2 off), there is no 4-DoF ATE:
+  the live chain on V1_01 (|g| 4, 9 maps in one file) and on 76f5cdbb01 (|g| 8.2-9.3).
+- **Relative error** (`rpe`, %): the toolbox's `compute_relative_error`. For every pose i, the
+  pose j where the reference has gone d further along its path (at most 0.2 d more), the
+  translation error of the relative pose, |t(T_gt_ij^-1 T_est_ij)|, in % of d; mean over i.
+  d = 10, 20, 30, 40, 50 % of the reference's path (taken at 20 Hz against motion-capture
+  jitter), floored to whole metres as the toolbox (to 0.1 m under 10 m: phones). The score is
+  the mean over the five lengths, and none if a length has no pair, so that it means the same
+  for every method. It needs the reference's orientation: `eval/ground_truth/make_export.py`
+  now writes the camera's (R_wc = R_wb R_bc) after the position; the three references in
+  `code/runs` (MH_01, V1_01, room1) were rewritten, positions byte-identical. The phone exports
+  already had ARKit's. Check of the conventions: the relative rotation over 1 s between every
+  method's camera and the reference's is 0.05-0.8 deg (median), on all five sequences.
+
+Old runs scored again (16 Dec for MH_01, V1_01, room1 pass and port; 10 Dec for live and the
+phones; median of 5 seeds; port one run; phones against ARKit, not the truth):
+
+| sequence | method | SE3 ATE cm | 4-DoF ATE cm | rel. error % | lengths m |
+|---|---|---|---|---|---|
+| MH_01 | Our VIO live | 37.4 | 37.1 (4 of 5 runs) | 2.25 | 8, 16, 24, 32, 40 |
+| MH_01 | Our VIO pass | 6.3 | 7.1 | 0.78 | 8, 16, 24, 32, 40 |
+| MH_01 | ORB-SLAM3 port | 5.9 | 6.0 | 0.65 | 8, 16, 24, 32, 40 |
+| V1_01 | Our VIO live | 20.4 | – | 2.69 | 5, 11, 17, 23, 29 |
+| V1_01 | Our VIO pass | 4.6 | 4.6 | 1.98 | 5, 11, 17, 23, 29 |
+| V1_01 | ORB-SLAM3 port | 4.2 | 4.2 | 1.95 | 5, 11, 17, 23, 29 |
+| room1 | Our VIO pass | 2.0 | 2.0 | 0.08 | 15, 30, 46, 61, 77 |
+| room1 | ORB-SLAM3 port | 1.9 | 1.9 | 0.05 | 15, 30, 46, 61, 77 |
+| 76f5cdbb01 | Our VIO live | 8.6 | – | 5.88 | 0.6-3.1 |
+| 76f5cdbb01 | Our VIO pass | 4.5 | 4.8 | 3.03 | 0.6-3.1 |
+| 9559250e9a | Our VIO live | 8.1 | 8.2 | 4.13 | 0.9-4.7 |
+| 9559250e9a | Our VIO pass | 7.1 | 7.2 | 3.80 | 0.9-4.7 |
+
+What it says: the ranking does not change. The pass loses most on MH_01 (6.3 to 7.1 cm), so
+its gravity there is about as far off as a 0.8 cm ATE; elsewhere SE3 and 4-DoF agree within
+0.3 cm, i.e. the tilt of the pass and the port is right. The relative error of the pass is
+within 0.1 points of the port's on EuRoC and room1. On the phones the relative error is over
+short stretches (under 5 m) and against ARKit; ORB-SLAM3's runs there cover too little for it.
+
+**Hilti handheld data (backlog E1), checked, not downloaded.** ROS1 bags (Sevensense
+Alphasense Core: 5 global-shutter 0.4 MP cameras, IMU, Hesai lidar), Kalibr-like calibration,
+CC BY-NC-SA 3.0, direct downloads from Hugging Face. Most sequences have only sparse 3-DoF
+ground truth (surveyed points, the device held still there), which the ATE could use but not
+the relative error or the drift windows; dense 6-DoF exists only for 2022 Exp14 Basement 2
+(6 GB), Exp16 Attic to Upper Gallery 2 (15 GB), Exp18 Corridor Lower Gallery 2 (8 GB), and
+2021 UZH Tracking Area Run 2 (5 GB) and LAB Survey 2 (8 GB). What it takes: a bag importer
+writing our EuRoC export (one camera, its IMU, `rosbags` is already an optional dependency),
+the Kalibr calibration read into `calibration.json`, and the lens: if it is fisheye
+(equidistant), the live chain cannot run it, as on TUM-VI. Bags are 5-80 GB each. To be
+decided by the user before anything is downloaded.
 
 ## State at the end of 1 Dec 2026
 

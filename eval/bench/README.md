@@ -53,6 +53,21 @@ windows aligned on their own, coverage (poses / images; ORB-SLAM3 writes only it
 start-to-end distance, wall time per frame, peak memory. ORB-SLAM3's inertial poses are the
 IMU's; they are moved to the camera centre with `t_imu_cam` of the export before scoring.
 
+**RPG toolbox scores** (21 Dec 2026, beside the others; the gate does not use them):
+- *4-DoF ATE*: ATE RMSE after aligning only yaw and translation, the standard for VIO,
+  which observes gravity (Zhang and Scaramuzza 2018, `posyaw` in rpg_trajectory_evaluation).
+  Up in the reference: z for EuRoC and TUM-VI, y for ARKit (`up:` in `sets.yaml` overrides,
+  `up: none` turns it off). Up in a trajectory: fitted from its poses and the export's
+  accelerometer (scale, bias and gravity by least squares, `evaluate.gravity_up`), since
+  ORB-SLAM3 writes poses relative to its first keyframe. No plausible gravity (|g| off by
+  more than 0.5 m/s², e.g. a live run that started many maps): no 4-DoF ATE.
+- *Relative error* (%): as the RPG toolbox, for every pose the pose where the reference has
+  gone d further, the translation error of the relative pose in % of d, mean over the poses;
+  d = 10, 20, 30, 40, 50 % of the reference's path (whole metres; 0.1 m under 10 m); the
+  score is the mean over the five lengths, none if a length has no pair. Needs the
+  reference's orientations: `make_export.py` writes them since 21 Dec (8 columns, as the
+  phone exports already had).
+
 **Gate** (`--baseline`): a (sequence, method) is `worse` when its new median lies above the
 baseline's largest run (beyond the spread over seeds, plus 0.1 cm) or its coverage fell by more
 than 2 points; the command then exits with 1.

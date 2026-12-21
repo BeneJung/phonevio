@@ -33,6 +33,14 @@ truth / ours), drift as the median ATE of 10 s and 30 s windows each aligned on 
 coverage (poses / images), start-to-end distance, wall time per frame and peak memory.
 ORB-SLAM3 writes the IMU (body) pose in its inertial modes; it is moved to the camera centre
 with `t_imu_cam` of the export's `calibration.json` before scoring.
+
+Beside them (21 Dec 2026), the two scores of the RPG toolbox (rpg_trajectory_evaluation;
+Zhang and Scaramuzza 2018) that VIO papers report: the 4-DoF ATE, aligned only in yaw and
+translation because a VIO observes gravity, and the relative error over stretches of 10-50 %
+of the path. The 4-DoF ATE needs the up direction in both frames: the reference's by kind
+(`REFERENCE_UP`), the trajectory's fitted from its poses and the accelerometer
+(`trajectory_up`), because ORB-SLAM3 writes its poses relative to its first keyframe, which
+is not level. The relative error needs orientations in the reference (8 columns).
 """
 
 from __future__ import annotations
@@ -51,12 +59,22 @@ from pathlib import Path
 
 import numpy as np
 import yaml
+from scipy.spatial.transform import Rotation, Slerp
 
-from .evaluate import near_reference, umeyama
+from .evaluate import align_4dof, gravity_up, near_reference, umeyama
 
 METHODS = ("live", "pass", "port", "cpp")
 DETERMINISTIC = {"port"}
 WINDOWS_S = (10.0, 30.0)
+# Relative error over stretches of these shares of the reference's path length, as the RPG
+# toolbox does by default (rpg_trajectory_evaluation: 10, 20, 30, 40, 50 %).
+RPE_SHARES = (0.1, 0.2, 0.3, 0.4, 0.5)
+# Up (against gravity) in the reference's frame, by kind of sequence: EuRoC's and TUM-VI's
+# ground truth are level with z up (checked on EuRoC MH_01 and V1_01 with the ground truth's
+# own orientation and bias: within 0.07 deg); ARKit's world has y up. `up:` in the manifest
+# overrides it, `up: none` for a reference that is not level (then no 4-DoF scores).
+REFERENCE_UP = {"euroc": "z", "tumvi": "z", "phone": "y"}
+_AXES = {"x": (1.0, 0.0, 0.0), "y": (0.0, 1.0, 0.0), "z": (0.0, 0.0, 1.0)}
 REPO = Path(__file__).resolve().parents[2]
 APP = REPO.parent / "app" / "PhoneVIO"
 # The C++ run inside the image of docker/orbslam3, by kind of sequence: upstream's examples
@@ -80,6 +98,7 @@ class Sequence:
     folder: Path
     kind: str = "euroc"  # euroc | tumvi | phone
     start_end: bool = False  # a walk that ends where it started
+    up: str | None = ""  # the reference's up axis (x, y, z, none); "" = REFERENCE_UP of kind
 
     @property
     def export(self) -> Path:
@@ -115,6 +134,24 @@ class Sequence:
                 return np.asarray(t, dtype=float)
         return np.zeros(3)
 
+    def reference_up(self) -> np.ndarray | None:
+        """Up (against gravity) in the reference's frame, or None if it is not level."""
+        axis = self.up if self.up != "" else REFERENCE_UP.get(self.kind)
+        return np.array(_AXES[axis]) if axis in _AXES else None
+
+    def R_imu_cam(self) -> np.ndarray | None:
+        c = self.export / "calibration.json"
+        R = json.loads(c.read_text()).get("R_imu_cam") if c.is_file() else None
+        return None if R is None else np.asarray(R, dtype=float)
+
+    def imu(self) -> tuple[np.ndarray, np.ndarray] | None:
+        """(t [s], accelerometer (M, 3) m/s^2, IMU frame) of the export, or None."""
+        f = self.export / "mav0" / "imu0" / "data.csv"
+        if not f.is_file():
+            return None
+        d = np.loadtxt(f, delimiter=",", comments="#", ndmin=2)
+        return d[:, 0] * 1e-9, d[:, 4:7]
+
     def can_run(self, method: str, fisheye: bool = False) -> str | None:
         """Why `method` cannot run on this sequence, or None. `fisheye`: the live binary has a
         fisheye model (a variant's `fisheye: true`)."""
@@ -136,8 +173,10 @@ def load_sets(manifest: Path, root: Path | None = None) -> tuple[dict[str, Seque
     seqs = {}
     for name, spec in (data.get("sequences") or {}).items():
         spec = spec or {}
+        up = spec.get("up", "")
         seqs[name] = Sequence(name, root / spec.get("folder", name), spec.get("kind", "euroc"),
-                              bool(spec.get("start_end", False)))
+                              bool(spec.get("start_end", False)),
+                              "none" if up is None else str(up).lower())
     sets = data.get("sets") or {}
     for set_name, names in sets.items():
         missing = [n for n in names if n not in seqs]
@@ -321,20 +360,48 @@ def _quat_rows_to_R(q: np.ndarray) -> np.ndarray:
         np.stack([2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)], -1)], 1)
 
 
-def load_positions(path: Path, body_to_cam: np.ndarray | None = None
-                   ) -> tuple[np.ndarray, np.ndarray]:
-    """(t [s], camera centres (N, 3)) of a file `time[ns] x y z qx qy qz qw`.
+def load_poses(path: Path, body_to_cam: np.ndarray | None = None,
+               R_imu_cam: np.ndarray | None = None
+               ) -> tuple[np.ndarray, np.ndarray, np.ndarray | None]:
+    """(t [s], camera centres (N, 3), camera orientations R_wc (N, 3, 3) or None) of a file
+    `time[ns] x y z qx qy qz qw`.
 
     `body_to_cam`: the camera centre in the body frame (m), for ORB-SLAM3's inertial modes,
-    which write the IMU pose; then the orientation columns are needed."""
+    which write the IMU pose; then the orientation columns are needed. `R_imu_cam` with it
+    turns the IMU's orientation into the camera's."""
     d = np.loadtxt(path, ndmin=2, comments="#")
     if d.size == 0:
-        return np.zeros(0), np.zeros((0, 3))
+        return np.zeros(0), np.zeros((0, 3)), None
     t, p = d[:, 0] * 1e-9, d[:, 1:4].copy()
-    if body_to_cam is not None and np.any(body_to_cam) and d.shape[1] >= 8:
-        p += _quat_rows_to_R(d[:, 4:8]) @ body_to_cam
+    R = _quat_rows_to_R(d[:, 4:8]) if d.shape[1] >= 8 else None
+    if body_to_cam is not None and np.any(body_to_cam) and R is not None:
+        p += R @ body_to_cam
+    if R is not None and body_to_cam is not None and R_imu_cam is not None:
+        R = R @ R_imu_cam
     order = np.argsort(t)
-    return t[order], p[order]
+    return t[order], p[order], None if R is None else R[order]
+
+
+def load_positions(path: Path, body_to_cam: np.ndarray | None = None
+                   ) -> tuple[np.ndarray, np.ndarray]:
+    """(t [s], camera centres (N, 3)) of a file `time[ns] x y z qx qy qz qw` (`load_poses`)."""
+    return load_poses(path, body_to_cam)[:2]
+
+
+def trajectory_up(seq: Sequence, path: Path, body_is_imu: bool) -> tuple[np.ndarray | None, dict]:
+    """Up (against gravity) in the frame of the trajectory `path` (`evaluate.gravity_up`),
+    from its orientations and the export's accelerometer. `body_is_imu`: the orientations are
+    the IMU's (ORB-SLAM3's inertial modes); otherwise the camera's (Our VIO), turned with
+    `R_imu_cam` of the export. (None, {}) when the file, IMU or calibration is missing."""
+    imu = seq.imu()
+    R_imu_cam = np.eye(3) if body_is_imu else seq.R_imu_cam()
+    d = np.loadtxt(path, ndmin=2, comments="#") if path.is_file() and path.stat().st_size else None
+    if imu is None or R_imu_cam is None or d is None or d.shape[1] < 8:
+        return None, {}
+    d = d[np.argsort(d[:, 0])]
+    R_w_imu = _quat_rows_to_R(d[:, 4:8]) @ R_imu_cam.T
+    p_imu = d[:, 1:4] if body_is_imu else d[:, 1:4] - R_w_imu @ seq.t_imu_cam()
+    return gravity_up(d[:, 0] * 1e-9, p_imu, R_w_imu, *imu)
 
 
 def _aligned_rmse(p: np.ndarray, g: np.ndarray, with_scale: bool) -> tuple[float, float]:
@@ -342,12 +409,69 @@ def _aligned_rmse(p: np.ndarray, g: np.ndarray, with_scale: bool) -> tuple[float
     return float(100 * np.sqrt(np.mean(np.sum((s * p @ R.T + tt - g) ** 2, axis=1)))), s
 
 
-def score_run(t: np.ndarray, p: np.ndarray, ref: np.ndarray | None, n_images: int) -> dict:
-    """Scores of one trajectory (cm unless named otherwise)."""
+def _rmse_4dof(p: np.ndarray, g: np.ndarray, up: np.ndarray, ref_up: np.ndarray) -> float:
+    R, tt = align_4dof(p, g, up, ref_up)
+    return float(100 * np.sqrt(np.mean(np.sum((p @ R.T + tt - g) ** 2, axis=1))))
+
+
+def rpe_lengths(path_m: float) -> list[float]:
+    """The stretch lengths of the relative error: `RPE_SHARES` of the path, in whole metres as
+    the RPG toolbox (floor), to 0.1 m for paths under 10 m (phones)."""
+    step = 1.0 if path_m >= 10 else 0.1
+    return [round(float(d), 1) for d in (np.floor(f * path_m / step) * step for f in RPE_SHARES)
+            if d > 0]
+
+
+def path_length(ref: np.ndarray, hz: float = 20.0) -> float:
+    """Metres along a reference (rows t [s], x y z), taken at about `hz` so that the jitter of a
+    motion-capture system at 100-200 Hz does not add length; leaves out its gaps."""
+    t = ref[:, 0]
+    keep = np.concatenate([[0], np.flatnonzero(np.diff(np.floor(t * hz)) > 0) + 1])
+    t, p = t[keep], ref[keep, 1:4]
+    step = np.linalg.norm(np.diff(p, axis=0), axis=1)
+    return float(step[np.diff(t) <= 2.5 / hz].sum())
+
+
+def relative_error(p: np.ndarray, R_wc: np.ndarray, g: np.ndarray, R_g: np.ndarray,
+                   lengths: list[float]) -> dict[float, float]:
+    """Relative translation error per stretch length, as the RPG toolbox
+    (`compute_relative_error`; Zhang and Scaramuzza 2018): for every pose i, the pose j where
+    the reference has gone d further along its path (at most 0.2 d more); the error of the
+    relative pose, |t(T_gt_ij^-1 T_est_ij)|, as % of d; mean over all i. No alignment: relative
+    poses do not depend on the frame. Same body for both (here the camera); positions at the
+    pose times. `lengths` (m): from `rpe_lengths` of the whole reference, the same for every
+    method. Returns {d [m]: mean error [%]}, without the lengths no pair reaches."""
+    walked = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(g, axis=0), axis=1))])
+    out = {}
+    for d in lengths:
+        j = np.searchsorted(walked, walked + d)
+        i = np.flatnonzero(j < len(walked))
+        j = j[i]
+        ok = walked[j] - walked[i] - d <= 0.2 * d
+        i, j = i[ok], j[ok]
+        if not len(i):
+            continue
+        # translation of T_e^-1 T_g with T_e = T_est_i^-1 T_est_j, T_g likewise:
+        # R_e^T (t_g - t_e), whose length is |t_g - t_e|
+        t_e = np.einsum("nji,nj->ni", R_wc[i], p[j] - p[i])
+        t_g = np.einsum("nji,nj->ni", R_g[i], g[j] - g[i])
+        out[float(d)] = float(100 * np.mean(np.linalg.norm(t_g - t_e, axis=1)) / d)
+    return out
+
+
+def score_run(t: np.ndarray, p: np.ndarray, ref: np.ndarray | None, n_images: int,
+              up: np.ndarray | None = None, ref_up: np.ndarray | None = None,
+              R_wc: np.ndarray | None = None) -> dict:
+    """Scores of one trajectory (cm unless named otherwise). Beside them, the RPG toolbox's
+    two (Zhang and Scaramuzza 2018): with `up` (in the trajectory's frame, `trajectory_up`)
+    and `ref_up` (the reference's), `ate4`, the ATE after aligning only yaw and translation;
+    with the camera orientations `R_wc` and a reference with orientations (8 columns), `rpe`,
+    the relative error (`relative_error`) averaged over the stretch lengths, in % of the
+    length (none if a length has no pair: the run covers too little), and `rpe_by_length`."""
     nan = float("nan")
     r = {"coverage": len(t) / n_images if n_images else nan, "poses": int(len(t)),
          "start_end_cm": float(100 * np.linalg.norm(p[-1] - p[0])) if len(p) > 1 else nan,
-         "se3": nan, "sim3": nan, "scale": nan}
+         "se3": nan, "sim3": nan, "scale": nan, "ate4": nan, "rpe": nan, "rpe_by_length": {}}
     for w in WINDOWS_S:
         r[f"drift{int(w)}"] = nan
     if ref is None or len(t) < 10:
@@ -367,6 +491,16 @@ def score_run(t: np.ndarray, p: np.ndarray, ref: np.ndarray | None, n_images: in
             if k.sum() >= 10:
                 errs.append(_aligned_rmse(pm[k], g[k], False)[0])
         r[f"drift{int(w)}"] = float(np.median(errs)) if errs else nan
+    if up is not None and ref_up is not None:
+        r["ate4"] = _rmse_4dof(pm, g, up, ref_up)
+    if R_wc is not None and ref.shape[1] >= 8:
+        R_g = Slerp(ref[:, 0], Rotation.from_quat(ref[:, 4:8]))(tm).as_matrix()
+        lengths = rpe_lengths(path_length(ref))
+        by_length = relative_error(pm, R_wc[m], g, R_g, lengths)
+        r["rpe_by_length"] = by_length
+        # the mean only over all lengths, so that it means the same for every method
+        r["rpe"] = float(np.mean(list(by_length.values()))) if len(by_length) == len(
+            lengths) and lengths else nan
     return r
 
 
@@ -412,8 +546,12 @@ def score_all(seqs: list[Sequence], methods: list[str], out_dir: Path,
                 frames = n_images or 1
                 if traj.is_file() and traj.stat().st_size:
                     body = seq.t_imu_cam() if base.get(method, method) in ("port", "cpp") else None
-                    t, p = load_positions(traj, body)
-                    s = score_run(t, p, ref, n_images)
+                    t, p, R_wc = load_poses(traj, body, seq.R_imu_cam())
+                    ref_up = seq.reference_up() if ref is not None else None
+                    up, grav = (trajectory_up(seq, traj, body is not None) if ref_up is not None
+                                else (None, {}))
+                    s = score_run(t, p, ref, n_images, up, ref_up, R_wc)
+                    s["gravity"] = grav
                 else:
                     s = score_run(np.zeros(0), np.zeros((0, 3)), None, n_images)
                     s["coverage"] = 0.0
@@ -422,7 +560,7 @@ def score_all(seqs: list[Sequence], methods: list[str], out_dir: Path,
                 s["losses"], s["maps"] = map_events(traj)
                 runs.append(s)
             keys = ["se3", "sim3", "scale", "coverage", "start_end_cm", "ms_per_frame", "rss_mb",
-                    *[f"drift{int(w)}" for w in WINDOWS_S]]
+                    *[f"drift{int(w)}" for w in WINDOWS_S], "ate4", "rpe"]
             events = {k: sum(r[k] for r in runs) if all(r[k] is not None for r in runs) else None
                       for k in ("losses", "maps")}
             result.setdefault(seq.name, {})[method] = {**events,
@@ -479,11 +617,13 @@ def table(scores: dict, methods: list[str], compact: bool = False) -> str:
                     cell += f"; end {s['start_end_cm']['median']:.1f}"
             cells.append(cell)
         lines.append(f"| {seq} | " + " | ".join(cells) + " |")
-    lines += ["", "Drift (10 s / 30 s windows, cm), scale (ground truth / ours), start to end "
-              "(cm), time per frame (ms), peak memory (MB); medians.", "",
-              "| sequence | method | drift 10 s | drift 30 s | scale | start-end | losses / maps "
-              "| ms/frame | MB |",
-              "|---|---|---|---|---|---|---|---|---|"]
+    lines += ["", "Drift (10 s / 30 s windows, cm), 4-DoF ATE (only yaw and translation "
+              "aligned, cm) and relative error (RPG toolbox: stretches of 10-50 % of the path, "
+              "% of the length), scale (ground truth / ours), start to end (cm), time per "
+              "frame (ms), peak memory (MB); medians.", "",
+              "| sequence | method | drift 10 s | drift 30 s | 4-DoF ATE | rel. error % | scale "
+              "| start-end | losses / maps | ms/frame | MB |",
+              "|---|---|---|---|---|---|---|---|---|---|---|"]
     for seq, by_method in scores.items():
         for m in methods:
             s = by_method.get(m)
@@ -493,7 +633,7 @@ def table(scores: dict, methods: list[str], compact: bool = False) -> str:
                    if isinstance(s[k], dict)}
             f = lambda v, d=1: "–" if v is None else f"{v:.{d}f}"
             lines.append(f"| {seq} | {m} | {f(med['drift10'])} | {f(med['drift30'])} | "
-                         f"{f(med['scale'], 3)} | {f(med['start_end_cm'])} | "
+                         f"{f(med.get('ate4'))} | {f(med.get('rpe'), 2)} | {f(med['scale'], 3)} | {f(med['start_end_cm'])} | "
                          f"{'–' if s.get('losses') is None else str(s['losses']) + ' / ' + str(s['maps'])} | "
                          f"{f(med['ms_per_frame'])} | {f(med['rss_mb'], 0)} |")
     return "\n".join(lines) + "\n"

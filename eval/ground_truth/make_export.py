@@ -11,7 +11,9 @@ The Swift checks (`live_check`, `vio_check`) read our export: `mav0/cam0/data/<n
   from cam0's `T_BS` (the checks need `lens=1` to use the lens);
 - `reference_tum.txt`: the ground truth (`state_groundtruth_estimate0`, the body = IMU) moved
   to the camera centre, p_cam = p_body + R_wb t_bc, so that it is comparable with our
-  camera path; time in s on the shifted clock.
+  camera path; time in s on the shifted clock. Since 21 Dec 2026 also the camera's
+  orientation (R_wc = R_wb R_bc, quaternion x y z w), for the relative error of
+  `phonevio bench`; files with positions only still score the rest.
 
 usage: uv run python -I eval/ground_truth/make_export.py <ASL sequence folder> <out folder>
        [<ORB-SLAM3 settings, for TUM-VI>]
@@ -25,6 +27,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+from scipy.spatial.transform import Rotation
 
 
 def _yaml_matrix(text: str, key: str) -> np.ndarray:
@@ -100,8 +103,10 @@ def make_export(seq: Path, out: Path, settings: Path | None = None) -> None:
     for row in gt:
         R_wb = _quat_to_R(*row[4:8])
         p = row[1:4] + R_wb @ T_bc[:3, 3]
-        ref.append(((int(row[0]) - t0) * 1e-9, *p))
-    np.savetxt(out / "reference_tum.txt", np.array(ref), fmt="%.9f %.6f %.6f %.6f")
+        q = Rotation.from_matrix(R_wb @ T_bc[:3, :3]).as_quat()  # camera, x y z w
+        ref.append(((int(row[0]) - t0) * 1e-9, *p, *q))
+    np.savetxt(out / "reference_tum.txt", np.array(ref),
+               fmt="%.9f %.6f %.6f %.6f %.7f %.7f %.7f %.7f")
 
     calib = {
         "camera": {"width": width, "height": height, "fx": fu, "fy": fv, "cx": cu, "cy": cv,
