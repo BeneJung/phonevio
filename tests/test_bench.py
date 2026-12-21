@@ -33,6 +33,20 @@ def test_score_perfect_and_scaled():
     assert r["sim3"] < 1e-6 and abs(r["scale"] - 2.0) < 1e-9 and r["se3"] > 1.0
 
 
+def test_score_leaves_out_gaps_in_the_reference():
+    # A curve whose ground truth has a 2 s gap: a straight line across it is not the truth,
+    # so the poses there are left out instead of scored against it.
+    t, p = _path()
+    keep = (t < 8.0) | (t > 10.0)
+    ref = np.column_stack([t[keep], p[keep]])
+    r = bench.score_run(t, p, ref, len(t))
+    # Left: a pose up to 2.5 reference periods past the last sample before the gap is still
+    # scored against the line (0.03 cm here); across the whole gap it would be 0.49 cm.
+    assert r["se3"] < 0.1
+    tm = np.array([0.0, 0.004, 0.5, 9.0, 19.9])
+    assert list(bench.near_reference(tm, ref[:, 0])) == [True, True, True, False, True]
+
+
 def test_score_without_reference_keeps_start_end():
     t, p = _path()
     r = bench.score_run(t, p, None, 2 * len(t))

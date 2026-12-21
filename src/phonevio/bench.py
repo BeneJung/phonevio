@@ -52,7 +52,7 @@ from pathlib import Path
 import numpy as np
 import yaml
 
-from .evaluate import umeyama
+from .evaluate import near_reference, umeyama
 
 METHODS = ("live", "pass", "port", "cpp")
 DETERMINISTIC = {"port"}
@@ -352,7 +352,8 @@ def score_run(t: np.ndarray, p: np.ndarray, ref: np.ndarray | None, n_images: in
         r[f"drift{int(w)}"] = nan
     if ref is None or len(t) < 10:
         return r
-    m = (t >= ref[0, 0]) & (t <= ref[-1, 0])
+    # Only poses with a real ground-truth sample nearby, none across a gap of the reference.
+    m = near_reference(t, ref[:, 0]) & (t >= ref[0, 0]) & (t <= ref[-1, 0])
     if m.sum() < 10:
         return r
     tm, pm = t[m], p[m]

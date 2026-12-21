@@ -4,7 +4,8 @@ Conventions (4 Dec 2026), as ORB-SLAM3's own evaluation of its inertial modes:
 - ATE = RMSE of camera positions after aligning to the ground truth with SE3 (rotation and
   translation, no scale): our method is metric, as ORB-SLAM3's inertial modes, which its own
   evaluation also scores in SE3. Sim3 ATE and the scale (ground truth / ours) for information.
-- Ground truth interpolated linearly at our frame times; only times inside both.
+- Ground truth interpolated linearly at our frame times; only times inside both, and none in
+  a gap of the ground truth (`near_reference`, 21 Dec 2026).
 - Coverage: share of the sequence's images that have a pose.
 - Per sequence: median and spread (min-max, and standard deviation) over the seeds;
   precision is that spread.
@@ -20,7 +21,7 @@ from pathlib import Path
 
 import numpy as np
 
-from phonevio.evaluate import umeyama
+from phonevio.evaluate import near_reference, umeyama
 
 
 def ate(out: Path, ref: np.ndarray, n_images: int) -> dict:
@@ -28,7 +29,7 @@ def ate(out: Path, ref: np.ndarray, n_images: int) -> dict:
     if len(d) < 10:
         return {"se3": np.nan, "sim3": np.nan, "scale": np.nan, "coverage": len(d) / n_images}
     t, p = d[:, 0] * 1e-9, d[:, 1:4]
-    m = (t >= ref[0, 0]) & (t <= ref[-1, 0])
+    m = near_reference(t, ref[:, 0]) & (t >= ref[0, 0]) & (t <= ref[-1, 0])   # none across a gap
     g = np.stack([np.interp(t[m], ref[:, 0], ref[:, k]) for k in (1, 2, 3)], 1)
     _, R, tt = umeyama(p[m], g, False)
     se3 = 100 * np.sqrt(np.mean(np.sum((p[m] @ R.T + tt - g) ** 2, axis=1)))
