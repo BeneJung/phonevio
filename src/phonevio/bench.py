@@ -494,7 +494,8 @@ def score_run(t: np.ndarray, p: np.ndarray, ref: np.ndarray | None, n_images: in
     if up is not None and ref_up is not None:
         r["ate4"] = _rmse_4dof(pm, g, up, ref_up)
     if R_wc is not None and ref.shape[1] >= 8:
-        R_g = Slerp(ref[:, 0], Rotation.from_quat(ref[:, 4:8]))(tm).as_matrix()
+        rising = np.concatenate([[True], np.diff(ref[:, 0]) > 0])  # Hilti repeats some times
+        R_g = Slerp(ref[rising, 0], Rotation.from_quat(ref[rising, 4:8]))(tm).as_matrix()
         lengths = rpe_lengths(path_length(ref))
         by_length = relative_error(pm, R_wc[m], g, R_g, lengths)
         r["rpe_by_length"] = by_length

@@ -91,6 +91,7 @@ reasoning and the numbers. Steps before 27 Nov 2026 carry no date in this log.
 | 18 Dec 2026 | Lean app: live map from the camera screen, computing during the recording on | the user: computing during the recording in and on by default; the live map runs from when the camera opens but is shown only from the record button, with the points seen again | both in `lean-submission` (PR 3); pass byte-identical on 8 recordings; replayed on the Mac, the pass from the lanes taken while recording gives the same bytes on 4 of 4; the join now keeps a piece's own HEVC parameter sets; after the stop the whole fit still takes most of the time |
 | 21 Dec 2026 | Ground-truth gaps left out of the scores | Oscar: TUM-VI's motion capture has gaps, and scoring drew a straight line across them (room2: 10.5 to 2.35 cm without) | room1: Our VIO 4.3 to 2.0 cm, ORB-SLAM3 4.3 to 1.9; EuRoC unchanged (no gaps); `near_reference` in `bench.py`, `score.py`, `evaluate.py`; report updated |
 | 21 Dec 2026 | The RPG toolbox's scores beside ours: 4-DoF ATE and relative error | the user: measure as the RPG toolbox and VIO papers do, not only SE3 and one-point drift | `bench` scores `ate4` and `rpe` beside the old ones; gravity of ORB-SLAM3's output fitted from its poses and the accelerometer; EuRoC/TUM-VI references now carry orientations; Our VIO pass MH_01 6.3 SE3 / 7.1 4-DoF cm, 0.78 % relative; Hilti checked, not downloaded |
+| 21 Dec 2026 | Hilti handheld sequences, first runs | the user: Hilti as an extra benchmark, downloaded on their yes | `hilti_to_asl.py`, set `hilti`; exp14: Our VIO 4.1 cm SE3 / 5.5 4-DoF, ORB-SLAM3 port never initialises; UZH 2 (10 Hz camera): ours 117 cm with 210 map losses, port 15 cm |
 
 ## Open items (as of 1 Dec 2026)
 
@@ -7211,6 +7212,35 @@ writing our EuRoC export (one camera, its IMU, `rosbags` is already an optional 
 the Kalibr calibration read into `calibration.json`, and the lens: if it is fisheye
 (equidistant), the live chain cannot run it, as on TUM-VI. Bags are 5-80 GB each. To be
 decided by the user before anything is downloaded.
+
+## Hilti handheld sequences, first runs (21 Dec 2026, evening)
+
+The user said yes to the download. Two sequences with dense 6-DoF ground truth (IMU pose): 2022
+exp14 Basement 2 (6.3 GB bag, 74 s, cam0 720x540 at 40 Hz, IMU 400 Hz, ground truth 10 Hz) and
+2021 UZH Tracking Area Run 2 (5.3 GB, 89 s, cam0 1440x1080 at 10 Hz, halved to 720x540, IMU
+200 Hz, motion capture 100 Hz). Bags in `data/hilti/`, ASL folders in `data/hilti/asl/`,
+sequences `code/runs/hilti-*` (set `hilti`, run as TUM-VI: fisheye). Both ground truths are level
+with z up: their orientation with the accelerometer gives up within 0.08 and 0.2 deg of z. The
+camera calibration holds: Our VIO's pass tracks exp14 with 4 cm. ORB-SLAM3's settings are the
+TUM-VI example's with Hilti's camera, rates and T_b_c; its IMU noise stays TUM-VI's (no BMI085
+values at hand), which may matter for its result below.
+
+Our VIO pass, 5 seeds (median, min-max); ORB-SLAM3 (our plain 1:1 Swift port), one run; port
+binary of 16 Dec (the lean app no longer has `oss_run`):
+
+| sequence | method | SE3 ATE cm | 4-DoF ATE cm | rel. error % | losses / maps | coverage |
+|---|---|---|---|---|---|---|
+| exp14 | Our VIO pass | 4.1 (3.7-4.7) | 5.5 | 1.04 | 36 / 41 | every 2nd frame, whole 74 s |
+| exp14 | ORB-SLAM3 port | – | – | – | – | none: 55 map resets, the IMU never initialised |
+| UZH 2 | Our VIO pass | 117.5 (117.1-121.9) | 118.5 | 6.08 | 210 / 213 | 100 % |
+| UZH 2 | ORB-SLAM3 port | 15.1 | 16.8 | 1.89 | 0 / 0 | 81 % |
+
+Stretch lengths: exp14 3, 6, 9, 13, 16 m; UZH 2 7, 15, 23, 30, 38 m. Reading: on exp14 (40 Hz,
+basement) ours tracks and ORB-SLAM3 does not get its IMU initialised; on UZH 2 ours loses the
+map 210 times and ends 1.2 m off, while ORB-SLAM3 holds one map. The likely cause there is the
+10 Hz camera: the KLT tracker follows points between frames, and at 10 Hz handheld motion moves
+them far further than at 20-60 Hz. Not tested yet: ours on UZH 2 with every frame of a 20 Hz
+sequence, ORB-SLAM3 with BMI085 noise values, the C++ ORB-SLAM3.
 
 ## State at the end of 1 Dec 2026
 
