@@ -89,6 +89,7 @@ reasoning and the numbers. Steps before 27 Nov 2026 carry no date in this log.
 | 17 Dec 2026 | Report told from zero; pipeline details kept | the user: the report must show the starting point and each change with its reason; the ORB-SLAM3 port needs only two sentences; nothing of the removed team note on the pipeline may be lost | report rebuilt (start, six changes, method now, evaluation), 7 of 8 pages, readout correction described as off by default as in the code; `docs/PIPELINE.md` holds the laptop pipeline's thresholds, outputs and checks |
 | 17 Dec 2026 | One command to compare methods on a recording; the lean app checked | the user: always be able to compare a recording against ORB-SLAM3 locally, also once the app no longer holds it; is the lean app really the same | `phonevio compare`; lean pass byte-identical to the full app on 8 recordings only with pre-roll off and `lowAngleBelow` back at 0; ORB-SLAM3 (native C++) loses 74f9 entirely |
 | 18 Dec 2026 | Lean app: live map from the camera screen, computing during the recording on | the user: computing during the recording in and on by default; the live map runs from when the camera opens but is shown only from the record button, with the points seen again | both in `lean-submission` (PR 3); pass byte-identical on 8 recordings; replayed on the Mac, the pass from the lanes taken while recording gives the same bytes on 4 of 4; the join now keeps a piece's own HEVC parameter sets; after the stop the whole fit still takes most of the time |
+| 21 Dec 2026 | Ground-truth gaps left out of the scores | Oscar: TUM-VI's motion capture has gaps, and scoring drew a straight line across them (room2: 10.5 to 2.35 cm without) | room1: Our VIO 4.3 to 2.0 cm, ORB-SLAM3 4.3 to 1.9; EuRoC unchanged (no gaps); `near_reference` in `bench.py`, `score.py`, `evaluate.py`; report updated |
 
 ## Open items (as of 1 Dec 2026)
 
@@ -7095,6 +7096,34 @@ recording sees again.
 **Not checked.** Nothing on a phone: the hardware encoder with tracking beside it at 60 fps,
 heat, memory. On the Mac the encoder could not keep up, so the tracker paused most of the time
 (writer waited).
+
+## Ground-truth gaps left out of the scores (21 Dec 2026)
+
+Oscar found that the scores drew a straight line across gaps in the ground truth: `score_run`
+(`bench.py`), `eval/ground_truth/score.py` and `evaluate.py` interpolated the reference at
+every pose inside its first and last time. TUM-VI's motion capture loses the body now and
+then: room1 has 26 gaps longer than 3 samples (3.4 s of 141 s, the longest 1.06 s); EuRoC
+MH_01 and V1_01 have none. Across a gap the line is not where the camera was, and the
+difference counted as the method's error (Oscar, room2: 10.5 cm with the line, 2.35 without).
+
+Now only poses with a real reference sample within 2.5 of its periods (21 ms on TUM-VI, 12.5 ms
+on EuRoC) are scored (`evaluate.near_reference`; test `test_score_leaves_out_gaps_in_the_reference`).
+That leaves out 1.7 % of room1's poses. The runs of 16 Dec, scored again (SE3 ATE in cm,
+median (min-max) of 5 seeds; ORB-SLAM3 (our plain 1:1 Swift port), one run):
+
+| | Our VIO, before | after | ORB-SLAM3, before | after |
+|---|---|---|---|---|
+| EuRoC MH_01 | 6.3 (6.0-6.6) | 6.3 (6.0-6.6) | 5.9 | 5.9 |
+| EuRoC V1_01 | 4.6 (4.3-4.7) | 4.6 (4.3-4.7) | 4.2 | 4.2 |
+| TUM-VI room1 | 4.3 (4.3-4.3) | **2.0 (1.9-2.0)** | 4.3 | **1.9** |
+
+The result does not depend on the tolerance between 12 and 100 ms (2.0 / 1.9 cm); from about
+0.5 s on, the gaps are bridged again and it is back at 4.2. The room1 run with the lever arm
+from the calibration (5 seeds, `leverX/Y/Z` of `lever_arm.txt`): 1.91 cm (1.89-1.92), before
+4.32. Sim3 on room1: 1.9 / 1.7 cm. The conclusion stays: Our VIO is within 0.4 cm of ORB-SLAM3
+on each sequence (room1 now 0.1 cm apart instead of equal). Report: Table 2's room1 row, the
+figure (`report/fig_traj_scores.md`), the abstract's range and the lever-arm sentence. Scores
+of ARKit comparisons (phone recordings) change only where ARKit's reference has gaps; not checked.
 
 ## State at the end of 1 Dec 2026
 

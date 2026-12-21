@@ -27,6 +27,22 @@ def load_trajectory(path: Path, time_unit: str = "s") -> tuple[np.ndarray, np.nd
     return t, data[:, 1:4]
 
 
+def near_reference(t: np.ndarray, ref_t: np.ndarray, periods: float = 2.5) -> np.ndarray:
+    """Which times `t` have a real reference sample within `periods` of the reference's own
+    spacing (sorted `ref_t`, s). A pose in a gap of the reference (motion capture lost the
+    body: TUM-VI room1 has 26 gaps, 3.4 s of 141 s, the longest 1.06 s) is left out instead of
+    compared with a straight line drawn across the gap, which counted the line's error as ours:
+    room1 4.3 instead of 2.0 cm for Our VIO and 4.3 instead of 1.9 for ORB-SLAM3 (21 Dec 2026,
+    found by Oscar). Times outside the reference are left out too."""
+    t = np.asarray(t, dtype=float)
+    if len(ref_t) < 2:
+        return np.zeros(len(t), dtype=bool)
+    tol = periods * float(np.median(np.diff(ref_t)))
+    i = np.clip(np.searchsorted(ref_t, t), 1, len(ref_t) - 1)
+    near = np.minimum(np.abs(t - ref_t[i - 1]), np.abs(ref_t[i] - t)) <= tol
+    return near & (t >= ref_t[0] - tol) & (t <= ref_t[-1] + tol)
+
+
 def umeyama(src: np.ndarray, dst: np.ndarray, with_scale: bool):
     """Least-squares similarity transform dst ~ s R src + t."""
     mu_s, mu_d = src.mean(0), dst.mean(0)
@@ -131,7 +147,7 @@ def evaluate(traj_path: Path, out_dir: Path, reference: Path | None = None,
     ref_aligned = None
     if reference is not None and Path(reference).is_file():
         tr, pr = load_trajectory(reference)
-        inside = (t >= tr[0]) & (t <= tr[-1])
+        inside = near_reference(t, tr) & (t >= tr[0]) & (t <= tr[-1])
         if inside.sum() >= 10:
             pr_i = np.stack([np.interp(t[inside], tr, pr[:, k]) for k in range(3)], axis=1)
             est = p[inside]
