@@ -89,7 +89,7 @@ reasoning and the numbers. Steps before 27 Nov 2026 carry no date in this log.
 | 17 Dec 2026 | Report told from zero; pipeline details kept | the user: the report must show the starting point and each change with its reason; the ORB-SLAM3 port needs only two sentences; nothing of the removed team note on the pipeline may be lost | report rebuilt (start, six changes, method now, evaluation), 7 of 8 pages, readout correction described as off by default as in the code; `docs/PIPELINE.md` holds the laptop pipeline's thresholds, outputs and checks |
 | 17 Dec 2026 | One command to compare methods on a recording; the lean app checked | the user: always be able to compare a recording against ORB-SLAM3 locally, also once the app no longer holds it; is the lean app really the same | `phonevio compare`; lean pass byte-identical to the full app on 8 recordings only with pre-roll off and `lowAngleBelow` back at 0; ORB-SLAM3 (native C++) loses 74f9 entirely |
 | 18 Dec 2026 | Lean app: live map from the camera screen, computing during the recording on | the user: computing during the recording in and on by default; the live map runs from when the camera opens but is shown only from the record button, with the points seen again | both in `lean-submission` (PR 3); pass byte-identical on 8 recordings; replayed on the Mac, the pass from the lanes taken while recording gives the same bytes on 4 of 4; the join now keeps a piece's own HEVC parameter sets; after the stop the whole fit still takes most of the time |
-| 21 Dec | Ground-truth gaps left out of the scores | Oscar: TUM-VI's motion capture has gaps, and scoring drew a straight line across them (room2: 10.5 to 2.35 cm without) | room1: Our VIO 4.3 to 2.0 cm, ORB-SLAM3 4.3 to 1.9; EuRoC unchanged (no gaps); `near_reference` in `bench.py`, `score.py`, `evaluate.py`; report updated |
+| 21 Dec 2026 | Ground-truth gaps left out of the scores | Oscar: TUM-VI's motion capture has gaps, and scoring drew a straight line across them (room2: 10.5 to 2.35 cm without) | room1: Our VIO 4.3 to 2.0 cm, ORB-SLAM3 4.3 to 1.9; EuRoC unchanged (no gaps); `near_reference` in `bench.py`, `score.py`, `evaluate.py`; report updated |
 
 ## Open items (as of 1 Dec 2026)
 
@@ -7123,7 +7123,7 @@ from the calibration (5 seeds, `leverX/Y/Z` of `lever_arm.txt`): 1.91 cm (1.89-1
 4.32. Sim3 on room1: 1.9 / 1.7 cm. The conclusion stays: Our VIO is within 0.4 cm of ORB-SLAM3
 on each sequence (room1 now 0.1 cm apart instead of equal). Report: Table 2's room1 row, the
 figure (`report/fig_traj_scores.md`), the abstract's range and the lever-arm sentence. Scores
-of ARKit comparisons (phone recordings) are not affected in practice: ARKit has no gaps.
+of ARKit comparisons (phone recordings) change only where ARKit's reference has gaps; not checked.
 
 ## State at the end of 1 Dec 2026
 
