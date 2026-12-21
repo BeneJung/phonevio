@@ -27,6 +27,18 @@ uv run python -I eval/bench/prepare.py tumvi <datasets>/dataset-room1_512_16  # 
 uv run python -I eval/bench/prepare.py phone ../data/raw/stray-se/76f5cdbb01  # -> runs/76f5cdbb01
 ```
 
+Hilti SLAM Challenge (handheld, the sequences with dense ground truth; ROS1 bags from Hugging
+Face, CC BY-NC-SA 3.0): `hilti_to_asl.py` writes an ASL folder with cam0, the IMU, the
+ground truth and ORB-SLAM3's settings, then `prepare.py hilti` as above:
+
+```bash
+uv run python -I eval/bench/hilti_to_asl.py exp14_basement_2.bag calib_3_cam0-1-camchain-imucam.yaml \
+    exp14_basement_2_imu.txt <data>/hilti/asl/exp14_basement_2
+uv run python -I eval/bench/hilti_to_asl.py UZH_Tracking_Area_Run_2.bag calibration.yaml \
+    UZH_Tracking_Area_Run_2_imu.txt <data>/hilti/asl/uzh_tracking_area_2 --half   # 2021: 1440x1080
+uv run python -I eval/bench/prepare.py hilti <data>/hilti/asl/exp14_basement_2   # -> runs/hilti-exp14_basement_2
+```
+
 EuRoC and TUM-VI take upstream's `Examples/Monocular-Inertial/{EuRoC,TUM-VI}.yaml` from
 `~/.orbslam3-upstream` (or `--examples`). Phones go through `phonevio run --engine own`.
 A sequence that lacks a part is skipped for the methods that need it, with the reason printed.

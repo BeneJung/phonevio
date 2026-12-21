@@ -96,7 +96,7 @@ CPP_DOCKER = {
 class Sequence:
     name: str
     folder: Path
-    kind: str = "euroc"  # euroc | tumvi | phone
+    kind: str = "euroc"  # euroc | tumvi (also Hilti: fisheye, TUM-VI's example) | phone
     start_end: bool = False  # a walk that ends where it started
     up: str | None = ""  # the reference's up axis (x, y, z, none); "" = REFERENCE_UP of kind
 

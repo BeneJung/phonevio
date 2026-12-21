@@ -7189,6 +7189,17 @@ its gravity there is about as far off as a 0.8 cm ATE; elsewhere SE3 and 4-DoF a
 within 0.1 points of the port's on EuRoC and room1. On the phones the relative error is over
 short stretches (under 5 m) and against ARKit; ORB-SLAM3's runs there cover too little for it.
 
+**The app's ARKit comparison, the same way** (user, 21 Dec: the comparison against ARKit
+must use these measures too). App branch `arkit-rpg-metrics`: `compareToArkit`
+(`OurVIO/ArkitReference.swift`) also gives the 4-DoF ATE (our `up`, ARKit's y up;
+`fit4DoF`) and the relative error (`relativeError`, `relativeErrorLengths`,
+`sampledLength`, the definitions above). The "vs. ARKit" tile and "Distance to ARKit's path"
+show the 4-DoF ATE where our up direction is known; a new row "Drift per metre walked" shows
+the relative error. Check: the Swift code, compiled on the Mac, and `bench.score_run` with the
+same up give the same numbers on the pass of 76f5cdbb01 (SE3 4.48, 4-DoF 4.76 cm, 3.021 %) and
+9559250e9a (7.38, 7.42 cm, 3.996 %). Unit test `testArkitComparisonGivesRpgScores`. Stored
+results from before are compared again from their trajectory when opened.
+
 **Hilti handheld data (backlog E1), checked, not downloaded.** ROS1 bags (Sevensense
 Alphasense Core: 5 global-shutter 0.4 MP cameras, IMU, Hesai lidar), Kalibr-like calibration,
 CC BY-NC-SA 3.0, direct downloads from Hugging Face. Most sequences have only sparse 3-DoF

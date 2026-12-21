@@ -4,6 +4,8 @@
                                      (make_recording.py), orbslam3.yaml (upstream's
                                      Monocular-Inertial/EuRoC.yaml)
   tumvi <dataset-roomN_512_16>   -> <root>/tumvi-roomN/: the same, with Monocular-Inertial/TUM-VI.yaml
+  hilti <ASL folder>             -> <root>/hilti-<name>/: the same, with the folder's own
+                                     orbslam3.yaml (`hilti_to_asl.py` writes both from a bag)
   phone <session folder>         -> <root>/<session>/: euroc/ and orbslam3.yaml by
                                      `phonevio run --engine own`, recording/ a link to the session
 
@@ -11,7 +13,7 @@
 folder (ORBSLAM3_UPSTREAM_WORK, default ~/.orbslam3-upstream: upstream/ORB_SLAM3/Examples) or
 from --examples <folder>. An existing part is kept; delete it to write it again.
 
-usage: uv run python -I eval/bench/prepare.py euroc|tumvi|phone <folder> [--examples <dir>]
+usage: uv run python -I eval/bench/prepare.py euroc|tumvi|hilti|phone <folder> [--examples <dir>]
 """
 
 from __future__ import annotations
@@ -42,6 +44,8 @@ def _py(script: Path, *args: Path) -> None:
 def dataset(kind: str, seq: Path, root: Path, examples: Path) -> Path:
     if kind == "euroc":
         name, settings = f"euroc-{seq.name}", examples / "Monocular-Inertial" / "EuRoC.yaml"
+    elif kind == "hilti":
+        name, settings = f"hilti-{seq.name}", seq / "orbslam3.yaml"
     else:
         m = re.search(r"room(\d)", seq.name)
         if not m:
@@ -51,7 +55,7 @@ def dataset(kind: str, seq: Path, root: Path, examples: Path) -> Path:
         raise SystemExit(f"no settings at {settings} (--examples <ORB_SLAM3/Examples>)")
     out = root / name
     out.mkdir(parents=True, exist_ok=True)
-    extra = [settings] if kind == "tumvi" else []
+    extra = [settings] if kind in ("tumvi", "hilti") else []
     if not (out / "euroc" / "timestamps.txt").is_file():
         _py(GT / "make_export.py", seq, out / "euroc", *extra)
     if not (out / "recording" / "imu.csv").is_file():
@@ -74,7 +78,7 @@ def phone(session: Path, root: Path) -> Path:
 
 if __name__ == "__main__":
     args = sys.argv[1:]
-    if len(args) < 2 or args[0] not in ("euroc", "tumvi", "phone"):
+    if len(args) < 2 or args[0] not in ("euroc", "tumvi", "hilti", "phone"):
         raise SystemExit(__doc__)
     root = Path(os.environ.get("PHONEVIO_BENCH_ROOT", CODE / "runs"))
     folder = Path(args[1]).resolve()
