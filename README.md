@@ -11,6 +11,8 @@ VAMR mini-project 2026, University of Zurich. Status and open work: [docs/PLAN.m
 
 ## Reproduce it step by step
 
+(To compute the report's numbers again, see [Reproduce the report](#reproduce-the-report).)
+
 Three stages; each works without the next. Times are from a MacBook Pro M2 Pro unless noted.
 
 | Stage | You need | Time | What you should see at the end |
@@ -110,9 +112,10 @@ phone:
 - **While recording:** our own visual-inertial odometry (Swift, no library) draws the path
   and the map as they grow, and warns before tracking is lost.
 - **After the recording:** the same odometry once more on the stored video at full quality,
-  and ORB-SLAM3 (our plain 1:1 Swift port of upstream ORB-SLAM3, inside the app, GPLv3),
-  for comparison. Each has its own tab on the recording's page: path in metres, map,
-  distance between start and end.
+  with loop closing and the whole-recording fit. The recording's page shows the path in
+  metres, the map and the distance between start and end, with ARKit's path beside it for
+  comparison. ORB-SLAM3 (our plain 1:1 Swift port of upstream ORB-SLAM3, GPLv3) is not in the
+  submitted app; it is on the app repository's branch `full` (tag `full-1.0.1-b5`).
 - **Export:** path as TUM, EuRoC or KITTI, map as PLY, PCD or XYZ, z up; or the whole
   recording for `phonevio run` on the computer.
 
@@ -123,7 +126,7 @@ library has to be built first.
 
 ```bash
 mkdir phonevio-app && cd phonevio-app
-git clone https://github.com/BeneJung/phonevio-ios.git app/PhoneVIO
+git clone https://github.com/BeneJung/phonevio-app.git app/PhoneVIO
 app/PhoneVIO/scripts/make_vocabulary/build.sh   # vocabulary/ORBvoc.bin (49 MB, not in git), once
 open app/PhoneVIO/PhoneVIO.xcodeproj
 ```
@@ -265,6 +268,54 @@ rolling shutter, every tracked feature is assigned its own row time and the read
 fitted so that gyro-predicted and observed feature motion agree.
 
 Convention, same as Kalibr: `t_imu = t_cam + td`.
+
+## Reproduce the report
+
+Every number in the report comes with its measurement in [docs/OWN_VIO.md](docs/OWN_VIO.md).
+To compute them again:
+
+**1. Data.**
+- Our own iPhone recordings, as the app stores them, with a README of what each one is and
+  which table it belongs to:
+  [Polybox](https://polybox.ethz.ch/index.php/s/DyRzDpMrLqCRWHn). Unzip so that the
+  recordings lie in `../data/raw/` beside this folder (e.g.
+  `../data/raw/<day>/<id>/rgb.mp4`).
+- EuRoC MH_01_easy and V1_01_easy (ASL format) from
+  <https://projects.asl.ethz.ch/datasets/euroc-mav/>; TUM-VI room1 at 512 px
+  (`dataset-room1_512_16`) from <https://cvg.cit.tum.de/data/datasets/visual-inertial-dataset>.
+  Unpack them outside the repository.
+- ADVIO 15 (Fig. 1 of the report) is downloaded by `uv run phonevio demo`.
+
+**2. The app's code beside this folder** (the Swift checks run Our VIO's sources from it; macOS
+with Xcode command-line tools):
+
+```bash
+git clone https://github.com/BeneJung/phonevio-app.git ../app/PhoneVIO
+git -C ../app/PhoneVIO checkout full   # only for the ORB-SLAM3 columns: our Swift port is on this branch
+```
+
+**3. Prepare the sequences** into `runs/` (`eval/bench/prepare.py`; EuRoC and TUM-VI also need
+upstream ORB-SLAM3's example settings in `~/.orbslam3-upstream`, or `--examples`):
+
+```bash
+uv run python -I eval/bench/prepare.py euroc <datasets>/MH_01_easy
+uv run python -I eval/bench/prepare.py euroc <datasets>/V1_01_easy
+uv run python -I eval/bench/prepare.py tumvi <datasets>/dataset-room1_512_16
+uv run python -I eval/bench/prepare.py phone ../data/raw/<day>/<id>             # each phone recording
+```
+
+**4. Run.**
+
+| In the report | Command | Where the measurement is |
+|---|---|---|
+| Table "ATE against ground truth" and the trajectory figure | `uv run phonevio bench run <out> --set quick --methods pass,port --seeds 5`, then `uv run phonevio bench score <out> --set quick` (writes `table.md`) | `eval/bench/README.md`, OWN_VIO.md (16 Dec) |
+| Ablation (stage by stage on MH_01) | the live chain and the pass with switches, seeds 0-4: `eval/ground_truth/README.md` gives each setting | `eval/ground_truth/README.md` |
+| A phone recording: Our VIO and ORB-SLAM3 against ARKit | `uv run phonevio compare ../data/raw/<day>/<id>` | `runs/<id>/compare/table.md` |
+| The laptop pipeline (checks, self-calibration, ORB-SLAM3 in Docker) | `uv run phonevio run ../data/raw/<day>/<id>` | `runs/<id>/` |
+
+Our VIO is not deterministic across seeds; the report gives the median and range of five.
+ORB-SLAM3's Swift port is deterministic. Results land outside the repository (`<out>`); keep
+at most 3-4 heavy jobs on one machine (`--parallel`, default 2).
 
 ## Compare methods on one recording
 
