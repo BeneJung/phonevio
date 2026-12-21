@@ -266,6 +266,31 @@ fitted so that gyro-predicted and observed feature motion agree.
 
 Convention, same as Kalibr: `t_imu = t_cam + td`.
 
+## Compare methods on one recording
+
+One command scores Our VIO and ORB-SLAM3 on the same recording, aligned the same way, so any two
+recordings or versions can always be compared, also without the app:
+
+```bash
+uv run phonevio compare ../data/raw/phone-2026-11-30/77140aa721     # a phone session
+uv run phonevio compare runs/euroc-MH_01_easy --seeds 3             # a prepared sequence
+uv run phonevio compare runs/74f9907916 --methods "" \
+    --load app=<recording>/phone_vio/trajectory.txt --load old=<an older run>.txt
+```
+
+- `pass`: Our VIO after a recording (the app's `scripts/final_check`, built from `app/PhoneVIO`;
+  `--pass-binary` takes one built from another app branch).
+- `cpp`: upstream C++ ORB-SLAM3, mono-inertial: the native Mac build in
+  `~/.orbslam3-upstream/reference/bin` when it is there, else the Docker image (`phonevio setup`).
+- `--load name=file`: any trajectory (`time[ns] x y z qx qy qz qw`), scored the same way.
+
+A phone session is prepared once into `runs/<session>/` (EuRoC export by `phonevio run`). The
+reference is `reference_tum.txt`: ground truth for EuRoC/TUM-VI, **ARKit** for phone recordings
+(so there it says how close each method comes to ARKit). Printed and written to
+`<out>/table.md` (default `<sequence>/compare/`): ATE after SE3 and Sim3 alignment (cm), scale,
+tracked share of the frames, maps, runtime. A failed run shows as `failed (exit N)`. It reuses
+`phonevio bench` (`src/phonevio/bench.py`), which runs whole sets with seeds and a regression gate.
+
 ## Development
 
 ```bash

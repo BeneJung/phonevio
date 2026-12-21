@@ -87,6 +87,8 @@ reasoning and the numbers. Steps before 27 Nov 2026 carry no date in this log.
 | 7 Dec | Project structure cleaned up | the user: a clean structure, clean commit history, and clear what belongs to the course | app renamed to PhoneVIO in folders and Xcode project; unpushed history of both repositories in themed commits; leftovers removed ("Project structure cleaned up") |
 | 10 Dec 2026 | App Store build without ORB-SLAM3 | ORB-SLAM3's authors did not agree to its use in the App Store | configuration Store in the app (Archive only): port and vocabulary left out; Debug/Release unchanged (app commit cc439b0) |
 | 17 Dec 2026 | Report told from zero; pipeline details kept | the user: the report must show the starting point and each change with its reason; the ORB-SLAM3 port needs only two sentences; nothing of the removed team note on the pipeline may be lost | report rebuilt (start, six changes, method now, evaluation), 7 of 8 pages, readout correction described as off by default as in the code; `docs/PIPELINE.md` holds the laptop pipeline's thresholds, outputs and checks |
+| 17 Dec 2026 | One command to compare methods on a recording; the lean app checked | the user: always be able to compare a recording against ORB-SLAM3 locally, also once the app no longer holds it; is the lean app really the same | `phonevio compare`; lean pass byte-identical to the full app on 8 recordings only with pre-roll off and `lowAngleBelow` back at 0; ORB-SLAM3 (native C++) loses 74f9 entirely |
+| 18 Dec 2026 | Lean app: live map from the camera screen, computing during the recording on | the user: computing during the recording in and on by default; the live map runs from when the camera opens but is shown only from the record button, with the points seen again | both in `lean-submission` (PR 3); pass byte-identical on 8 recordings; replayed on the Mac, the pass from the lanes taken while recording gives the same bytes on 4 of 4; the join now keeps a piece's own HEVC parameter sets; after the stop the whole fit still takes most of the time |
 
 ## Open items (as of 1 Dec 2026)
 
@@ -7002,6 +7004,97 @@ excluded); the shared scheme archives with it. Calls into the port from outside 
 `#if !STORE_BUILD`. Both the Store and the normal build compile for the simulator; the Store app
 holds no port code and no vocabulary (18 MB). Details: app `docs/APP_STORE.md`, commit cc439b0.
 Published under Benedikt's personal Apple Developer account.
+
+## Comparing methods on one recording; the lean app checked (17 Dec 2026)
+
+**Question (user):** a simple local way to compare a recording's result across methods (Our VIO,
+ORB-SLAM3, ARKit or ground truth), that keeps working once ORB-SLAM3 leaves the app; and is
+the lean app (branch `oscar/app-cleanup` of the app) really bit-identical to the full one?
+
+**Built:** `phonevio compare <recording>` (`src/phonevio/compare.py`, README "Compare methods on
+one recording"): runs Our VIO's pass (`final_check`) and upstream C++ ORB-SLAM3 mono-inertial
+(native build in `~/.orbslam3-upstream/reference/bin`, else Docker), loads any other
+trajectory (`--load name=file`), aligns all to `reference_tum.txt` (ground truth, or ARKit for
+phones) and writes one table: SE3/Sim3 ATE, scale, tracked share, maps, runtime. It is
+`phonevio bench` for one sequence.
+
+**Measured** (one run each):
+
+| recording | reference | Our VIO pass SE3 / Sim3 [cm], tracked | ORB-SLAM3 C++ SE3 / Sim3 [cm], tracked |
+|---|---|---|---|
+| EuRoC MH_01 | ground truth | 6.0 / 4.0, 100 % | 9.7 / 3.4, 70 % |
+| 77140aa721 | ARKit | 5.8 / 5.8, 100 % | 5.8 / 5.3, 9 % |
+| 74f9907916 (dim) | ARKit | 11.9 / 10.9, 100 % | lost from the start, aborts at shutdown (exit -6) |
+
+**The lean app.** `final_check` built from the full app (tag `full-1.0.1-b5`) and from the lean
+branch, seed 0, on the 8 phone recordings of `data/raw`: the trajectories are byte-identical on
+all 8 once the lean branch's new default `lowAngleBelow = 40` is set back to 0 and the full one
+runs with pre-roll off (only ae44866562 has pre-roll). With the lean defaults, against ARKit
+(SE3 cm, full → lean): 74f9 11.9 → 19.1, ae44 8.9 → 7.3 (pre-roll and low angle together),
+the other six within 0.5. In the app, the lean branch also drops "two rates joined by the light"
+(on by default in the full app), which changes the result of recordings with dim stretches that
+are less than 20 % dim (77140aa721, ae44866562).
+
+**Decision (user, 17 Dec).** For the submission the lean app, but with the full app's results:
+pre-roll and "two rates joined by the light" stay in, `lowAngleBelow` back at 0. Done on the app
+branch `lean-submission` (Oscar's `oscar/app-cleanup` with `main` merged in, then those three
+put back). Its `final_check` is byte-identical to the full one's on all 8 recordings with the
+default settings, pre-roll included; with `join=1` (the pass as the app runs it) it equals the
+full app's join on 77140aa721 and ae44866562 and its 15 fps run on 5027634d8d and 74f9907916.
+Without a live map before the record button (the lean app starts it with the recording), the
+pre-roll keeps the last 10 s; the full app kept what its map built on (8.7 s on ae44866562).
+The full app stays as tag `full-1.0.1-b5` and branch `full` of the app repository; the
+comparison with ORB-SLAM3 is made locally with `phonevio compare` or `phonevio bench`.
+
+**Pre-roll and the join measured** (5 seeds, SE3 ATE against ARKit, cm, mean and range; ARKit
+is not ground truth):
+
+| recording | neither | join only | pre-roll only | both (full app) |
+|---|---|---|---|---|
+| 77140aa721 (no pre-roll) | 5.84 (5.82-5.87) | 6.69 (6.34-7.00) | | |
+| ae44866562 | 7.33 (7.27-7.38) | 7.35 (7.08-7.86) | 8.90 (8.87-8.95) | 8.52 (8.16-9.07) |
+
+Against ARKit both are about 1 cm worse here, and the join spreads more over the seeds. Two
+recordings and an ARKit reference are too little to remove them: kept, as decided, and to be
+measured against ground truth.
+
+## Lean app: live map from the camera screen, computing during the recording (18 Dec 2026)
+
+**Decision (user, 18 Dec).** Computing during the recording goes back in and is on by default
+(in the full app it was a setting, off). The live map runs from when the camera opens, as in
+the full app, but is shown only once recording starts, and then only with the points the
+recording sees again.
+
+**Built** (app, branch `lean-submission`, commits c769464 and fd143e4):
+- Live map: the live odometry starts with the camera screen again. `LiveOdometry.snapshot`
+  shows only map points observed in a frame from the record button on. The pre-roll keeps what
+  the map was built on (instead of a fixed 10 s without a map).
+- During the recording: the video in pieces of 2 s, one lane at every picture, and a lane at
+  every second picture once guidance.csv calls for the joined rates. At the stop the join, the
+  checks (IMU bit for bit, pre-roll, intrinsics, settings), and the pass from the lanes.
+  Without room for the pieces twice, the video is one file as before. The full app's camera-frame
+  input, ORB-SLAM3 during the recording and the delay estimates are not taken over.
+
+**Checks (Mac).**
+- `final_check` byte-identical to the full app on all 8 recordings after both commits;
+  `live_check` without a warm-up byte-identical on 3.
+- `scripts/during_check` replays a stored recording at its own pace through the app's encoder
+  and tracker. The pass from the lanes equals the pass after the recording (same bytes) on
+  76f5cdbb01, 9559250e9a, 77140aa721 (half-rate lane from 69 s) and ae44866562 (pre-roll,
+  half-rate lane from 84 s). Stop to tracked 0.2 to 5.6 s.
+- Found: on 9559250e9a and ae44866562 the Mac's encoder switched a piece to the HEVC High tier
+  in a busy scene (hvcC 104 to 114 bytes); the join, which required one format, failed. Pinning
+  `Main_AutoLevel` or a bit rate did not stop it on ae44866562. The join now keeps each piece's
+  parameter sets (two sample descriptions in rgb.mp4). Every one of 8,919 frames decodes as
+  from the pieces, in AVFoundation and in ffmpeg (frame hashes). The phone's recordings so far
+  are all Main tier.
+- Time: from the lanes 66 s against 85 s after the recording (ae44866562), 188 s against 216 s
+  (77140aa721). The fit over the whole recording takes most of it; "0.4 to 0.9 s" (4 Dec) is
+  from before the fit was on by default. Speeding up the fit is noted for after the hand-in.
+
+**Not checked.** Nothing on a phone: the hardware encoder with tracking beside it at 60 fps,
+heat, memory. On the Mac the encoder could not keep up, so the tracker paused most of the time
+(writer waited).
 
 ## State at the end of 1 Dec 2026
 
