@@ -7,7 +7,7 @@ against ORB-SLAM3 at once. Code: `src/phonevio/bench.py`, command `phonevio benc
 
 | Method | What runs | Runs |
 |---|---|---|
-| `live` | Our VIO's live chain, causal (`app/PhoneVIO/scripts/live_check`, `lens=1`) | seeds 0..n-1 |
+| `live` | Our VIO's live chain, each position as known when its frame came in (`app/PhoneVIO/scripts/live_check`, `lens=1`, `run<k>.txt.live`) | seeds 0..n-1 |
 | `pass` | Our VIO's pass after a recording, loop closing and whole fit (`scripts/final_check`, lens from `recording/lens.txt`) | seeds 0..n-1 |
 | `port` | ORB-SLAM3 (our plain 1:1 Swift port), mono-inertial (`scripts/oss_run`) | once (deterministic) |
 | `cpp` | upstream C++ ORB-SLAM3 4452a3c, mono-inertial, Docker image of `docker/orbslam3` | n (threads make runs differ) |
@@ -52,6 +52,10 @@ after SE3 alignment (main number), Sim3 ATE and scale, drift as the median ATE o
 windows aligned on their own, coverage (poses / images; ORB-SLAM3 writes only its biggest map),
 start-to-end distance, wall time per frame, peak memory. ORB-SLAM3's inertial poses are the
 IMU's; they are moved to the camera centre with `t_imu_cam` of the export before scoring.
+
+`live` is scored from `run<k>.txt.live`. `run<k>.txt` has the scale fitted over the whole run at
+the stop, so it is not causal; its ATE is in `scores.json` as `se3_at_stop`. Until 22 Dec 2026
+the `live` column was that second value.
 
 **Gate** (`--baseline`): a (sequence, method) is `worse` when its new median lies above the
 baseline's largest run (beyond the spread over seeds, plus 0.1 cm) or its coverage fell by more

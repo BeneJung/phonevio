@@ -88,7 +88,7 @@ same bytes when off:
 - 6 observability test (relative scale sigma of the linear fit): the live scale comes 2.5 s earlier at 3 % at about the same quality; stored path unchanged.
 - 11 map reuse in the live chain (5 Dec, EuRoC against ground truth): the map's lost points searched
   for by patch correlation where it predicts them (1.95 px median error); 0.6 % found, ATE level
-  within the seed spread (MH_01 33.1 vs 37.4, V1_01 23.0 vs 20.4 cm). Off; a descriptor per point
+  within the seed spread (MH_01 33.1 vs 37.4, V1_01 23.0 vs 20.4 cm; void since 22 Dec, wrong gyro axes in the check). Off; a descriptor per point
   would be the next try.
 
 | # | Block | What | Evidence in the source | Our state | Effort | Source |
