@@ -12,6 +12,7 @@
 
 ## Next
 - Bring the report in line with the app version we submit
+- README, "Reproduce the report": add what is listed there as missing (Benjamin's scripts and result data)
 
 ## Findings
 - 2026-12-22: live numbers on datasets were wrong (gyro axes in `live_check`; the bench scored the

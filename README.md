@@ -1,6 +1,15 @@
 # phonevio
 
-Record with your phone, run one command, see a VIO/SLAM trajectory.
+Record with your phone, see a VIO/SLAM trajectory.
+
+There are two ways to get there:
+
+- **PhoneVIO, the iPhone app**, does everything on the phone, without a computer:
+  [App Store](https://apps.apple.com/app/phonevio/id6845967204), source in
+  [phonevio-app](https://github.com/BeneJung/phonevio-app). It runs our own visual-inertial
+  odometry. The report calls the method PhoneVIO; the code and the docs here call it Our VIO.
+- **`phonevio`, the laptop tools in this repository**, run ORB-SLAM3 on a phone recording and
+  hold the benchmark behind the report.
 
 `phonevio` takes a camera + IMU recording from a smartphone, checks it for everything that
 usually makes visual-inertial odometry fail, calibrates what it can without a calibration
@@ -19,7 +28,7 @@ Three stages; each works without the next. Times are from a MacBook Pro M2 Pro u
 |---|---|---|---|
 | 1 The pipeline on a public recording | A Mac or Linux computer, Docker, uv | 10-25 min the first time (most of it builds the ORB-SLAM3 image: 20-25 min on an M2 Pro, about 7 min on an M5 Pro), 2 min after | A trajectory plot opens; the terminal prints the error against ARKit (6-16 cm) |
 | 2 Your own recording through the pipeline | Stage 1 and an iPhone with the app of stage 3, or a Pro iPhone with Stray Scanner from the App Store | 5 min | `runs/<session>/viewer.html` with your path |
-| 3 Everything on the phone | A Mac with Xcode, an Apple ID (a free one will do), an iPhone on iOS 18.6 or later, a cable | 20-30 min the first time | The map grows on the screen while you record; a result page with the path in metres afterwards |
+| 3 Everything on the phone | An iPhone on iOS 18.6 or later | A few minutes from the App Store; 20-30 min to build it yourself (Mac with Xcode, Apple ID, cable) | The map grows on the screen while you record; a result page with the path in metres afterwards |
 
 1. **Stage 1** is [Quick start](#quick-start) below: five commands, no phone.
 2. **Stage 2** is [Your own recording](#your-own-recording).
@@ -71,7 +80,7 @@ alignment).
    |---|---|---|
    | With LiDAR (Pro models) | Stray Scanner (open source, MIT) | [App Store](https://apps.apple.com/us/app/stray-scanner/id1557051662). Also logs ARKit's trajectory, so the result comes with an accuracy figure |
    | Without LiDAR | MARS Logger (open source) | Build [marslogger_ios](https://github.com/OSUPCVLab/marslogger_ios) with Xcode 16+ |
-   | Any, with or without LiDAR | Our app (a fork of Stray Scanner) | Built with Xcode, see [The app](#the-app-everything-on-the-phone). Records without LiDAR, guides while recording, and also computes path and map on the phone |
+   | Any, with or without LiDAR | PhoneVIO, our app | [App Store](https://apps.apple.com/app/phonevio/id6845967204). Guides while recording, and also computes path and map on the phone |
    | Any, nothing installed | The browser | `uv run phonevio receive`, experimental, see below |
 
    Only open-source recording apps are part of this workflow.
@@ -105,36 +114,37 @@ about 60 Hz, no focus lock, and no camera intrinsics, so the focal length is a g
 
 ## The app: everything on the phone
 
-The app is a fork of Stray Scanner (MIT). It records video, camera intrinsics and motion
-sensors on any iPhone, without LiDAR and without a calibration step, and computes on the
-phone:
+PhoneVIO records video, camera intrinsics and motion sensors on an iPhone, without LiDAR and
+without a calibration step, and computes on the phone. It started from Stray Scanner (MIT).
 
 - **While recording:** our own visual-inertial odometry (Swift, no library) draws the path
   and the map as they grow, and warns before tracking is lost.
 - **After the recording:** the same odometry once more on the stored video at full quality,
-  with loop closing and the whole-recording fit. The recording's page shows the path in
-  metres, the map and the distance between start and end, with ARKit's path beside it for
-  comparison. ORB-SLAM3 (our plain 1:1 Swift port of upstream ORB-SLAM3, GPLv3) is not in the
-  submitted app; it is on the app repository's branch `full` (tag `full-1.0.1-b5`).
+  with a local map, loop closing and one fit over the whole recording. The recording's page
+  shows the path in metres, the map and the distance between start and end, with ARKit's path
+  beside it for comparison.
 - **Export:** path as TUM, EuRoC or KITTI, map as PLY, PCD or XYZ, z up; or the whole
   recording for `phonevio run` on the computer.
 
-### Build and install (20-30 min the first time)
+ORB-SLAM3 (our plain 1:1 Swift port, GPLv3) is not in this app; it is on the app repository's
+branch `full` (tag `full-1.0.1-b5`).
+
+### Install
+
+From the [App Store](https://apps.apple.com/app/phonevio/id6845967204). The report's numbers are
+from build 14 (commit `b0bbd41`); on 22 Dec 2026 the App Store still had the earlier version
+1.0.1. To get exactly build 14, build it yourself.
+
+### Build it yourself (20-30 min the first time)
 
 You need a Mac with Xcode 16 or later (built here with Xcode 27.2). The app is all Swift; no
-library has to be built first.
+library has to be built first. Clone it beside this folder, where the benchmark looks for it:
 
 ```bash
-mkdir phonevio-app && cd phonevio-app
-git clone https://github.com/BeneJung/phonevio-app.git app/PhoneVIO
-app/PhoneVIO/scripts/make_vocabulary/build.sh   # vocabulary/ORBvoc.bin (49 MB, not in git), once
-open app/PhoneVIO/PhoneVIO.xcodeproj
+git clone https://github.com/BeneJung/phonevio-app.git ../app/PhoneVIO
+git -C ../app/PhoneVIO checkout b0bbd41      # build 14, the report's version
+open ../app/PhoneVIO/PhoneVIO.xcodeproj
 ```
-
-ORB-SLAM3 needs its vocabulary as `ORBvoc.bin`, a binary form of upstream's `ORBvoc.txt`. The
-script downloads `ORBvoc.txt` from upstream ORB-SLAM3 and converts it (a minute or two); the
-Xcode project expects the result in `app/PhoneVIO/vocabulary/`, so build it before the
-first Run.
 
 In Xcode:
 
@@ -142,36 +152,24 @@ In Xcode:
    & Capabilities". Choose your Apple ID under "Team", and change "Bundle Identifier" to
    something of your own (for example `com.<your name>.phonevio`).
 2. Connect the iPhone by cable and choose it in the bar at the top. The first time the
-   phone asks to trust the computer; on iOS 16 or later it also needs Developer Mode
-   (Settings > Privacy & Security > Developer Mode, then restart).
+   phone asks to trust the computer; it also needs Developer Mode (Settings > Privacy &
+   Security > Developer Mode, then restart).
 3. Press Run (the triangle). With a free Apple ID the phone refuses to open the app the
    first time: Settings > General > VPN & Device Management > your Apple ID > Trust. The app
    then runs for seven days before it must be installed again.
 
 ### First recording (3 min)
 
-1. Open the app, tap "New recording". Hold the phone in landscape.
-2. Move sideways by 30-50 cm until the screen says "Ready to record" and the record button
-   lights up (hold the button to record without waiting). Press record and move slowly
-   around the scene. The map
-   appears in the lower left corner after a few seconds; the scale bar appears once the
-   path is in metres (about 6 s). Tap the map to enlarge it.
-3. Come back to where you started and stop. The recording's page shows the preview at
-   once; the full result and ORB-SLAM3 follow by themselves (each roughly as long as the
-   recording). "Start to end 0.12 m" is the drift of that loop. The same page opens later
-   from the list, with the video below the map.
-4. The arrow at the top exports. "Recording" gives the folder that `phonevio run` reads
-   (stage 2).
-
-Settings (the gear on the start page): the focus lock, whether the two computations start
-by themselves, loop closing of each engine (switch it off to measure drift), ARKit as the
-reference, and, on iPhones with a LiDAR scanner, whether its depth is recorded (off by
-default).
-
-To try things out: "Try other settings" (in the settings, or on a recording's page) lists
-the values inside our own odometry, each with what it does and what was measured when it is
-moved. A recording's page then computes a "Variant" with them and shows it beside the
-standard result, in numbers and as a second path in the same map.
+1. Open the app. On the first launch a tutorial leads through a recording; it can be opened
+   again from the settings (the gear). Otherwise tap "New recording".
+2. Move sideways by 30-50 cm until the screen says "Ready to record". Press record and move
+   slowly around the scene. The path is in metres after about 6 s. Tap the map to enlarge it.
+3. Come back to where you started and stop. The recording's page shows the preview at once;
+   the full result follows by itself (46-200 s for walks of 33-123 s when the phone did nothing
+   else). "Start to end" is how far the path ends from its start. The same page opens later from
+   the list.
+4. Export sends the result or the recording. The recording is the folder that `phonevio run`
+   reads (stage 2).
 
 What was measured, on which recordings, and what is still untested on a phone:
 [docs/OWN_VIO.md](docs/OWN_VIO.md).
@@ -271,51 +269,134 @@ Convention, same as Kalibr: `t_imu = t_cam + td`.
 
 ## Reproduce the report
 
-Every number in the report comes with its measurement in [docs/OWN_VIO.md](docs/OWN_VIO.md).
-To compute them again:
+State of 22 Dec 2026. The report's numbers for PhoneVIO's final path come from **build 14** of
+the app (phonevio-app commit `b0bbd41`). They were computed on a Linux PC from the app's Swift
+sources. The commands below run the same sources on a Mac (Xcode command-line tools needed), so
+expect small differences. Not everything in the report can be computed again from this repository
+yet; [What is still missing](#what-is-still-missing) lists the gaps.
 
-**1. Data.**
-- Our own iPhone recordings, as the app stores them, with a README of what each one is and
-  which table it belongs to:
-  [Polybox](https://polybox.ethz.ch/index.php/s/DyRzDpMrLqCRWHn). Unzip so that the
-  recordings lie in `../data/raw/` beside this folder (e.g.
-  `../data/raw/<day>/<id>/rgb.mp4`).
-- EuRoC MH_01_easy and V1_01_easy (ASL format) from
-  <https://projects.asl.ethz.ch/datasets/euroc-mav/>; TUM-VI room1 at 512 px
-  (`dataset-room1_512_16`) from <https://cvg.cit.tum.de/data/datasets/visual-inertial-dataset>.
-  Unpack them outside the repository.
-- ADVIO 15 (Fig. 1 of the report) is downloaded by `uv run phonevio demo`.
+| In the report | From this repository |
+|---|---|
+| Table 2 and Fig. 4: EuRoC and TUM-VI rooms, PhoneVIO and ORB-SLAM3 | yes, steps 1-4 |
+| Table 2 and Fig. 4: TUM-VI corridors, Hilti, DM-VIO | not yet |
+| Fig. 5: top views | the trajectories yes (step 4), the plot not yet |
+| Fig. 6: relative error; the 4-DoF errors in the text | not yet |
+| Live path against ground truth (text, Figs. 5 and 6) | yes, step 5; see the note there |
+| Q2: what each component contributes | EuRoC and TUM-VI rooms yes, step 6; corridors not yet |
+| Table 3: return to start on the corridors | not yet |
+| Table 4: walks with our phones | recordings public, computed by the app (step 7); the table's script not yet |
+| Q4 and Fig. 7: self-calibration, injected time offsets | not yet |
 
-**2. The app's code beside this folder** (the Swift checks run Our VIO's sources from it; macOS
-with Xcode command-line tools):
+**1. The app's code beside this folder.** The benchmark compiles it.
 
 ```bash
 git clone https://github.com/BeneJung/phonevio-app.git ../app/PhoneVIO
-git -C ../app/PhoneVIO checkout full   # only for the ORB-SLAM3 columns: our Swift port is on this branch
+git -C ../app/PhoneVIO checkout b0bbd41
 ```
 
-**3. Prepare the sequences** into `runs/` (`eval/bench/prepare.py`; EuRoC and TUM-VI also need
-upstream ORB-SLAM3's example settings in `~/.orbslam3-upstream`, or `--examples`):
+**2. Data.** Unpack outside the repository.
+
+- EuRoC, all eleven flights in ASL format: <https://projects.asl.ethz.ch/datasets/euroc-mav/>
+- TUM-VI room1 to room6 at 512 px (`dataset-room1_512_16` and so on):
+  <https://cvg.cit.tum.de/data/datasets/visual-inertial-dataset>
+
+**3. Prepare the sequences** into `runs/`. ORB-SLAM3's example settings come from its source code;
+ORB-SLAM3 itself runs in the Docker image that `phonevio setup` builds.
 
 ```bash
-uv run python -I eval/bench/prepare.py euroc <datasets>/MH_01_easy
-uv run python -I eval/bench/prepare.py euroc <datasets>/V1_01_easy
-uv run python -I eval/bench/prepare.py tumvi <datasets>/dataset-room1_512_16
-uv run python -I eval/bench/prepare.py phone ../data/raw/<day>/<id>             # each phone recording
+git clone https://github.com/UZ-SLAMLab/ORB_SLAM3.git ../ORB_SLAM3
+git -C ../ORB_SLAM3 checkout 4452a3c
+for s in <datasets>/euroc/*/; do
+  uv run python -I eval/bench/prepare.py euroc "${s%/}" --examples ../ORB_SLAM3/Examples
+done
+for s in <datasets>/tumvi/dataset-room*_512_16/; do
+  uv run python -I eval/bench/prepare.py tumvi "${s%/}" --examples ../ORB_SLAM3/Examples
+done
+uv run phonevio setup
 ```
 
-**4. Run.**
+The folders must keep the datasets' names (`MH_01_easy`, `dataset-room1_512_16`).
 
-| In the report | Command | Where the measurement is |
-|---|---|---|
-| Table "ATE against ground truth" and the trajectory figure | `uv run phonevio bench run <out> --set quick --methods pass,port --seeds 5`, then `uv run phonevio bench score <out> --set quick` (writes `table.md`) | `eval/bench/README.md`, OWN_VIO.md (16 Dec) |
-| Ablation (stage by stage on MH_01) | the live chain and the pass with switches, seeds 0-4: `eval/ground_truth/README.md` gives each setting | `eval/ground_truth/README.md` |
-| A phone recording: Our VIO and ORB-SLAM3 against ARKit | `uv run phonevio compare ../data/raw/<day>/<id>` | `runs/<id>/compare/table.md` |
-| The laptop pipeline (checks, self-calibration, ORB-SLAM3 in Docker) | `uv run phonevio run ../data/raw/<day>/<id>` | `runs/<id>/` |
+**4. Final path and ORB-SLAM3** (Table 2), five runs each. `<out>` is a folder outside the
+repository; finished runs in it are kept, so a stopped run goes on where it was.
 
-Our VIO is not deterministic across seeds; the report gives the median and range of five.
-ORB-SLAM3's Swift port is deterministic. Results land outside the repository (`<out>`); keep
-at most 3-4 heavy jobs on one machine (`--parallel`, default 2).
+```bash
+uv run phonevio bench run <out>/euroc --set euroc --methods pass,cpp --seeds 5
+uv run phonevio bench run <out>/rooms --set tumvi --methods pass,cpp --seeds 5
+```
+
+`table.md` and `scores.json` in the output folder hold the SE3 and Sim3 errors (median, range)
+and the coverage. `pass` is PhoneVIO's final path, `cpp` is upstream ORB-SLAM3 4452a3c. This takes
+hours: single runs took from 1 to about 11 minutes on an M2 Pro. Keep at most 3-4 jobs at a time
+(`--parallel`, default 2).
+
+**5. Live path.** The measuring tool had two faults until 22 Dec 2026 (gyro axes on datasets, and
+a scale fitted over the whole run); they are fixed on the app's `main`, not in `b0bbd41`. The live
+path itself is the same in both.
+
+```bash
+git -C ../app/PhoneVIO checkout main
+uv run phonevio bench run <out>/live --set euroc --methods live --seeds 5
+git -C ../app/PhoneVIO checkout b0bbd41
+```
+
+The report's live numbers of 22 Dec (70 cm on the EuRoC test flights) were very likely measured
+before that fix, so expect other values here: MH_01 gives about 50 cm with the
+corrected tool ([docs/OWN_VIO.md](docs/OWN_VIO.md), 22 Dec).
+
+**6. What each component contributes** (Q2), one run per sequence. Save as `ablation.yaml`:
+
+```yaml
+variants:
+  odometry_only: {method: pass, options: "loop=0 wholeFit=0"}
+  loop_closing:  {method: pass, options: "wholeFit=0"}
+  whole_fit:     {method: pass, options: "loop=0"}
+  both:          {method: pass}
+```
+
+```bash
+uv run phonevio bench run <out>/ablation-euroc --set euroc --variants all --variants-file ablation.yaml --seeds 1
+uv run phonevio bench run <out>/ablation-rooms --set tumvi --variants all --variants-file ablation.yaml --seeds 1
+```
+
+These are the switches that match the report's description; the exact options of its runs are not
+recorded here.
+
+**7. Our own walks** (Table 4). The recordings are on
+[Polybox](https://polybox.ethz.ch/index.php/s/DyRzDpMrLqCRWHn): `Recordings Peter` (iPhone 16 Pro)
+and `ClosedLoop_rec` (iPhone 16). The report's values were computed on the phones. On a Mac, the
+same pass runs on an unzipped recording:
+
+```bash
+../app/PhoneVIO/scripts/final_check/build.sh <out>/final_check
+<out>/final_check <recording folder> <out>/walk.txt seed=0
+```
+
+The app goes down to 15 frames per second when more than a fifth of a recording is dim; add `fps=15`
+for those.
+
+| Walk | Recording | Walk | Recording |
+|---|---|---|---|
+| 1 | `256c58cf5e` | 8 | `36b08c6d10` |
+| 2 | `4a80cf92c8` | 9 | `6e163475b1` |
+| 3 | `5915800990` | 10 | `b9e1ccfab4` |
+| 4 | `8be5f9f6f0` | 11 | `5b80f42c8d` |
+| 5 | `821489af83` | 12 | `713aadac8f 2` |
+| 6 | `96c4f30834` | 13 | `bc064cd029 2` |
+| 7 | `3f30e6ac91` | | |
+
+### What is still missing
+
+| Needed for | Missing here |
+|---|---|
+| All tables and figures | the result files behind the report, and the scripts that turn them into its tables and figures |
+| Final path as the report computed it | the Linux build of the app's sources and its video reader |
+| DM-VIO in Table 2, Table 3 and Fig. 6 | the scripts and settings that run DM-VIO (commit e306328) |
+| TUM-VI corridors (Tables 2 and 3, Q2) | corridor support in `eval/bench/prepare.py` and `sets.yaml`; the script for the return-to-start error |
+| Hilti in Table 2 | the converter, its sequences in the benchmark, and ORB-SLAM3's settings with 3000 features (branch `bene/4dof-ate` has the first two) |
+| 4-DoF error and Fig. 6 | the 4-DoF and relative errors in the benchmark (branch `bene/4dof-ate`) |
+| Q4 and Fig. 7 | the script that shifts the IMU clock, and the one that compares the estimates with the calibration |
+| Table 4 | the script that reads the walks' results, and a README beside the recordings |
 
 ## Compare methods on one recording
 
