@@ -4,7 +4,10 @@ The full pass (`RecordingPass.swift`: whole-recording fit, loop closing) reads w
 stores: `rgb.mp4`, `odometry.csv` (frame times and intrinsics), `imu.csv` (accelerometer in g
 with Core Motion's sign, gyro in rad/s, device axes). This writes:
 
-- `rgb.mp4`: cam0's images in order, H.264 at near-lossless quality (crf 10), 20 fps;
+- `rgb.mp4`: cam0's images in order, H.264 at near-lossless quality (crf 10), 20 fps, without
+  B-frames (22 Dec 2026): with them the file's edit list starts two frames into the track,
+  which the app takes for an old recording whose first frame cannot be read
+  (`firstVideoFrameLost`), so it paired every picture with the next row, one frame late;
 - `odometry.csv`: one row per video frame, time and cam0's intrinsics, and no pose columns,
   so that the pass cannot read the ground truth as ARKit's path;
 - `imu.csv`: EuRoC's IMU turned into the axes of a phone whose camera is mounted as the pass
@@ -100,7 +103,7 @@ def make_recording(seq: Path, out: Path, settings: Path | None = None,
             (Path(tmp) / f"{k:06d}.png").symlink_to(mav / "cam0" / "data" / name.strip())
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", "20",
                         "-i", str(Path(tmp) / "%06d.png"), "-c:v", "libx264", "-crf", "10",
-                        "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out / "rgb.mp4")],
+                        "-bf", "0", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out / "rgb.mp4")],
                        check=True)
 
     rows = ["timestamp, frame, fx, fy, cx, cy"]

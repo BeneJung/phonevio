@@ -90,6 +90,30 @@ reasoning and the numbers. Steps before 27 Nov 2026 carry no date in this log.
 | 17 Dec 2026 | One command to compare methods on a recording; the lean app checked | the user: always be able to compare a recording against ORB-SLAM3 locally, also once the app no longer holds it; is the lean app really the same | `phonevio compare`; lean pass byte-identical to the full app on 8 recordings only with pre-roll off and `lowAngleBelow` back at 0; ORB-SLAM3 (native C++) loses 74f9 entirely |
 | 18 Dec 2026 | Lean app: live map from the camera screen, computing during the recording on | the user: computing during the recording in and on by default; the live map runs from when the camera opens but is shown only from the record button, with the points seen again | both in `lean-submission` (PR 3); pass byte-identical on 8 recordings; replayed on the Mac, the pass from the lanes taken while recording gives the same bytes on 4 of 4; the join now keeps a piece's own HEVC parameter sets; after the stop the whole fit still takes most of the time |
 | 21 Dec 2026 | Ground-truth gaps left out of the scores | Oscar: TUM-VI's motion capture has gaps, and scoring drew a straight line across them (room2: 10.5 to 2.35 cm without) | room1: Our VIO 4.3 to 2.0 cm, ORB-SLAM3 4.3 to 1.9; EuRoC unchanged (no gaps); `near_reference` in `bench.py`, `score.py`, `evaluate.py`; report updated |
+| 22 Dec 2026 | Dataset videos one frame late, fixed | front-end work: the estimated camera delay came out at one frame (about -50 ms at 20 Hz, -72 to -98 ms on a 10 Hz sequence) | `make_recording.py` encodes without B-frames; dataset videos written again; delay estimate now -0.2 to +2.2 ms; scores on 20 Hz sequences about unchanged |
+
+## Dataset videos were one frame late (22 Dec 2026)
+
+The camera delay that the pass estimates came out at one frame on every dataset: about -50 ms on
+EuRoC and TUM-VI (20 Hz), and -72 to -98 ms on a 10 Hz sequence, where it was too far off.
+
+Cause: `make_recording.py` encoded `rgb.mp4` with libx264's default B-frames. With B-frames the
+mp4's edit list starts two frames into the track (0.1 s at the 20 fps of the file). The app's
+`firstVideoFrameLost()` reads a start later than one frame as an old recording whose first frame
+cannot be read, so it dropped the first row of `timestamps.txt`. Every picture was then paired
+with the next row, one frame late. Phone recordings are not affected: they come from the app's
+own writer.
+
+Fix: `-bf 0` (no B-frames). The edit list now starts at 0.0, checked with AVFoundation. The
+dataset videos in `code/runs` are written again: EuRoC MH_01, V1_01, TUM-VI room1, corridor1 and
+corridor4. Each new video has as many frames as `timestamps.txt`, and the other files of the
+recordings are byte-identical. The old videos are in `~/scratch/runs-backup-bframes`.
+
+Our VIO pass, one run each, no forced delay. Estimated delay in ms, the old value in brackets;
+SE3 ATE in cm: MH_01 +0.02 (-50), 6.8; V1_01 +0.43 (-49.5), 3.9; room1 +1.13 (-50), 1.7;
+corridor1 -0.20; corridor4 +0.07. On 20 Hz sequences the scores stay about as before, because the
+estimate had made up the frame. Earlier dataset runs that forced a delay must not be repeated on
+the new videos.
 
 ## Open items (as of 1 Dec 2026)
 
