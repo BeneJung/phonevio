@@ -4,7 +4,9 @@ Step 0 of `docs/OUR_VIO_VS_ORBSLAM3_PLAN.md`: before any building block is built
 runs on the same inputs and is scored the same way, so that each step is measured at once.
 
 Methods (`METHODS`):
-- `live`: Our VIO's live chain, causal (`app/PhoneVIO/scripts/live_check`, `lens=1`);
+- `live`: Our VIO's live chain (`app/PhoneVIO/scripts/live_check`, `lens=1`). Scored is
+  `<out>.live`, each position at the scale known when its frame came in. `<out>` itself has the
+  scale fitted once more over the whole run at the stop; its error is kept as `se3_at_stop`;
 - `pass`: Our VIO's pass after a recording with loop closing and the whole fit
   (`scripts/final_check`, the lens of `recording/lens.txt`);
 - `port`: ORB-SLAM3 (our plain 1:1 Swift port), mono-inertial (`scripts/oss_run`); deterministic,
@@ -389,6 +391,12 @@ def map_events(traj: Path) -> tuple[int | None, int | None]:
     return None, None
 
 
+def _scored_file(traj: Path, base: str) -> Path:
+    """The trajectory to score: for the live chain the one as known live, never the one with
+    the scale fitted at the stop."""
+    return traj.with_name(traj.name + ".live") if base == "live" else traj
+
+
 def score_all(seqs: list[Sequence], methods: list[str], out_dir: Path,
               base: dict[str, str] | None = None) -> dict:
     """Scores every run found in `out_dir`; writes and returns `scores.json`. `base`: the
@@ -409,10 +417,12 @@ def score_all(seqs: list[Sequence], methods: list[str], out_dir: Path,
             for meta_file in metas:
                 meta = json.loads(meta_file.read_text())
                 traj = meta_file.with_name(meta_file.name.replace(".run.json", ".txt"))
+                kind = base.get(method, method)
+                scored = _scored_file(traj, kind)
                 frames = n_images or 1
-                if traj.is_file() and traj.stat().st_size:
-                    body = seq.t_imu_cam() if base.get(method, method) in ("port", "cpp") else None
-                    t, p = load_positions(traj, body)
+                if scored.is_file() and scored.stat().st_size:
+                    body = seq.t_imu_cam() if kind in ("port", "cpp") else None
+                    t, p = load_positions(scored, body)
                     s = score_run(t, p, ref, n_images)
                 else:
                     s = score_run(np.zeros(0), np.zeros((0, 3)), None, n_images)
@@ -420,11 +430,15 @@ def score_all(seqs: list[Sequence], methods: list[str], out_dir: Path,
                 s.update(exit=meta["exit"], wall_s=meta["wall_s"], rss_mb=meta.get("rss_mb"),
                          ms_per_frame=1000 * meta["wall_s"] / frames)
                 s["losses"], s["maps"] = map_events(traj)
+                if kind == "live" and traj.is_file() and traj.stat().st_size:
+                    s["se3_at_stop"] = score_run(*load_positions(traj, None), ref, n_images)["se3"]
                 runs.append(s)
             keys = ["se3", "sim3", "scale", "coverage", "start_end_cm", "ms_per_frame", "rss_mb",
                     *[f"drift{int(w)}" for w in WINDOWS_S]]
             events = {k: sum(r[k] for r in runs) if all(r[k] is not None for r in runs) else None
                       for k in ("losses", "maps")}
+            if any("se3_at_stop" in r for r in runs):
+                keys.append("se3_at_stop")
             result.setdefault(seq.name, {})[method] = {**events,
                 "runs": runs, "failed": sum(1 for r in runs if not np.isfinite(r["se3"]))
                 if ref is not None else sum(1 for r in runs if r["poses"] == 0),
