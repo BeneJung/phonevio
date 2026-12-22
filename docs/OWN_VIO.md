@@ -75,7 +75,7 @@ reasoning and the numbers. Steps before 27 Nov 2026 carry no date in this log.
 | 4 Dec, night | What other VIO systems and papers do that ours does not | the user: before our method gets a name, survey the other implementations and papers; the app keeps the name PhoneVIO | seven agents (VINS, OpenVINS/MSCKF, Basalt/OKVIS2/Kimera, HybVIO/DM-VIO/SVO/ROVIO, three paper topics); 24 candidates by building block in `OWN_VIO_SURVEY.md`. Checked: ADVIO's lens distortion (8 px at a corner at 240 rows) was ignored in every ADVIO number; its camera sits 7.6 cm from the IMU (lever arm, not modelled). Strongest new angles: a geometric gate in the tracker (five sources), points accepted by depth uncertainty instead of 2 deg, weights from the misfit reached. Nothing built |
 | 4 Dec, night | ADVIO's lens | the survey found ADVIO's distortion (8 px at a corner at 240 rows) and the 7.6 cm lever arm unused in every ADVIO number; the user: fix it first | importer reads ADVIO's Kalibr file per batch (lens, camera-IMU transform, both focal lengths), turned into sensor orientation; ORB-SLAM3 configs in `runs/advio-15-lens*`; Swift checks undistort with `lens=1`. The lens fits the gyro better (rotation-only pairs, outer image 1.79 to 1.66 px), yet our method moves away from ARKit as the correction grows (9.9 / 9.7 / 15.4 / 19.9 cm for none / half / ADVIO's / self-calibrated, scale +0.2 to -5.8 %, fewer points): cause open, lens off by default in the checks; ORB-SLAM3 with the corrected config decides whether the judge or our pipeline is at fault |
 | 4 Dec, night | The survey's cheap candidates, measured | the user: after the ADVIO fix, build the five candidates (judged against ARKit; see the next row for ground truth) | geometric gate, point by depth uncertainty, lever arm, weighted and shorter accelerometer stencils as switches (off: same bytes on 13 recordings); delay by exposure tested on existing data, not supported. Gate, depth uncertainty and lever arm within chance; the shorter stencil hurts the full pass; the stencils weighted by accelerometer noise help the live chain (4.36 to 4.07 cm, confirmed on five new seeds, 8.83 to 8.10 on the three long recordings), full pass level; off by default. The lever arm estimated on ADVIO is 8.4 cm against Kalibr's 7.6 cm (1.5 cm apart): the accelerometer equations are right, and the lever arm is not what keeps the path from ARKit |
-| 4 Dec, night | Our own method against real ground truth | the user: judge against real ground truth, precision, return to start, correctness; ARKit only as information | EuRoC MH_01/V1_01 turned into our export (`eval/ground_truth`): 37.4 / 20.4 cm SE3 median of 5 seeds against ORB-SLAM3's 7.1 / 3.5 cm; locally 3-4 cm per 10 s, so drift: ORB-SLAM3 re-observes old map points, our tracker does not. The noise weighting is within the spread here. The full pass with loop closing and the whole fit reaches 8.5 / 3.9 cm, as good as ORB-SLAM3 and steadier; the user: defaults as good as possible, so both are on by default now. TUM-VI room1 (fisheye added): 7.33 cm against ORB-SLAM3's 3.85, mostly 4.4 % scale. Map reuse in the live chain (candidate 11): level within the spread (MH_01 33.1 vs 37.4, V1_01 23.0 vs 20.4), 0.6 % of hints found, so off. The lever arm: with the accelerometer moved to the camera centre, 6.01 / 3.62 / 4.32 cm (MH_01, V1_01, room1), as good as ORB-SLAM3; put into the pass on 5 Dec: known 6.01 / 3.62 / 4.32, estimated (now the default) 6.28 / 4.59 / 4.31; settings under "Motion sensors" |
+| 4 Dec, night | Our own method against real ground truth | the user: judge against real ground truth, precision, return to start, correctness; ARKit only as information | EuRoC MH_01/V1_01 turned into our export (`eval/ground_truth`): 37.4 / 20.4 cm SE3 median of 5 seeds (live path with the scale fitted at the stop, wrong gyro axes in the tracker: corrected 22 Dec) against ORB-SLAM3's 7.1 / 3.5 cm; locally 3-4 cm per 10 s, so drift: ORB-SLAM3 re-observes old map points, our tracker does not. The noise weighting is within the spread here. The full pass with loop closing and the whole fit reaches 8.5 / 3.9 cm, as good as ORB-SLAM3 and steadier; the user: defaults as good as possible, so both are on by default now. TUM-VI room1 (fisheye added): 7.33 cm against ORB-SLAM3's 3.85, mostly 4.4 % scale. Map reuse in the live chain (candidate 11): level within the spread (MH_01 33.1 vs 37.4, V1_01 23.0 vs 20.4), 0.6 % of hints found, so off. The lever arm: with the accelerometer moved to the camera centre, 6.01 / 3.62 / 4.32 cm (MH_01, V1_01, room1), as good as ORB-SLAM3; put into the pass on 5 Dec: known 6.01 / 3.62 / 4.32, estimated (now the default) 6.28 / 4.59 / 4.31; settings under "Motion sensors" |
 | 5 Dec | ORB-SLAM3 port: extensions finished, staging patches in | extensions stopped after round 2 (user: why so long); 7 review fixes; 9/14 inside the C++ range, 5 explained | four patches on the finished port, identical to the staging baseline |
 | 5 Dec | The app runs ORB-SLAM3 as the Swift port | user: no C++ in the app | engine, reset, leak fixed, viewer; no C++ symbols; identical proofs |
 | 5 Dec | The whole fit's progress line and Stop | the app phase: the progress stood still during the fit, most of the time after the tracking, and Stop did not reach it | a line per round on the page, the fit's share of the progress, Stop at the next round; results byte-identical; lower priority left out (efficiency cores) |
@@ -91,6 +91,7 @@ reasoning and the numbers. Steps before 27 Nov 2026 carry no date in this log.
 | 18 Dec 2026 | Lean app: live map from the camera screen, computing during the recording on | the user: computing during the recording in and on by default; the live map runs from when the camera opens but is shown only from the record button, with the points seen again | both in `lean-submission` (PR 3); pass byte-identical on 8 recordings; replayed on the Mac, the pass from the lanes taken while recording gives the same bytes on 4 of 4; the join now keeps a piece's own HEVC parameter sets; after the stop the whole fit still takes most of the time |
 | 21 Dec 2026 | Ground-truth gaps left out of the scores | Oscar: TUM-VI's motion capture has gaps, and scoring drew a straight line across them (room2: 10.5 to 2.35 cm without) | room1: Our VIO 4.3 to 2.0 cm, ORB-SLAM3 4.3 to 1.9; EuRoC unchanged (no gaps); `near_reference` in `bench.py`, `score.py`, `evaluate.py`; report updated |
 | 22 Dec 2026 | Dataset videos one frame late, fixed | front-end work: the estimated camera delay came out at one frame (about -50 ms at 20 Hz, -72 to -98 ms on a 10 Hz sequence) | `make_recording.py` encodes without B-frames; dataset videos written again; delay estimate now -0.2 to +2.2 ms; scores on 20 Hz sequences about unchanged |
+| 22 Dec 2026 | Live numbers on datasets corrected | the user: is it honestly a VIO if the good result comes after the recording? | `live_check` gave the tracker the iPhone's gyro axes on every dataset, and the bench's `live` column was the path with the scale fitted at the stop; both fixed. Strictly live, right axes: MH_01 50.1, V1_01 21.3, room1 105.8, exp14 68.1, UZH 316.8 cm; phone recordings, the app and the pass are unaffected; older live numbers on datasets marked |
 
 ## Dataset videos were one frame late (22 Dec 2026)
 
@@ -6234,6 +6235,10 @@ checks, TUM RGB-D has no IMU; not yet.
 
 **Result** (live chain, `lens=1`, SE3 ATE, median of 5 seeds and range):
 
+> **Corrected 22 Dec 2026:** the live rows were run with wrongly turned gyro axes in the
+> tracker and are the path with the scale fitted at the stop, not the one known live. Void as live
+> numbers; the ORB-SLAM3 row and the full pass below stand. See "Live numbers on datasets corrected (22 Dec 2026)".
+
 | setting | MH_01 | V1_01 |
 |---|---|---|
 | standard | 37.4 cm (27.0-42.0) | 20.4 cm (16.4-24.1) |
@@ -6297,6 +6302,9 @@ its old place. Variant: a young track (under 1 s) sitting on the found place tak
 the 90th percentile (V1_01, 240 rows).
 
 EuRoC, live chain, SE3 ATE in cm, median of 5 seeds (range):
+
+> **Corrected 22 Dec 2026:** void, wrongly turned gyro axes in the tracker and the scale fitted
+> at the stop. The comparison between the rows was not repeated. See "Live numbers on datasets corrected (22 Dec 2026)".
 
 | setting | MH_01 | V1_01 | found per run |
 |---|---|---|---|
@@ -7148,6 +7156,54 @@ from the calibration (5 seeds, `leverX/Y/Z` of `lever_arm.txt`): 1.91 cm (1.89-1
 on each sequence (room1 now 0.1 cm apart instead of equal). Report: Table 2's room1 row, the
 figure (`report/fig_traj_scores.md`), the abstract's range and the lever-arm sentence. Scores
 of ARKit comparisons (phone recordings) change only where ARKit's reference has gaps; not checked.
+
+## Live numbers on datasets corrected (22 Dec 2026)
+
+**Question.** The user asked whether Our VIO is honestly a VIO when the good result only comes
+after the recording. So: how good is the live path, counting only what is known at each frame?
+
+**Two errors in how it was measured.**
+1. *Gyro axes.* `live_check` gave the camera mounting of `calibration.json` to the odometry but not
+   to the tracker, which kept the iPhone's. On EuRoC that is 178.5 deg off, on TUM-VI 122 deg, on
+   Hilti 180 (exp14) and 90 deg (UZH). The tracker then predicts the points in a wrong direction. On
+   the eight phone recordings the mounting is exactly the iPhone's, so nothing changes there. The app
+   and the pass after a recording are not affected.
+2. *Scale at the stop.* `live_check` writes `<out>.txt` with the scale fitted once more over the whole
+   run, and `<out>.txt.live` with each position at the scale known when its frame came in. The bench's
+   `live` column, described as causal, scored the first.
+
+**Result** (SE3 ATE in cm, median of 3 seeds, Mac; pass: front-end runs of 21/22 Dec on the
+corrected videos, app `main` before the local map):
+
+| sequence | as known live, wrong axes | as known live | with the scale fit at the stop, wrong axes | with the scale fit at the stop | pass |
+|---|---|---|---|---|---|
+| EuRoC MH_01 | 198.3 | 50.1 | 40.0 | 37.8 | 6.5 |
+| EuRoC V1_01 | 22.4 | 21.3 | 24.2 | 23.4 | 4.0 |
+| TUM-VI room1 | 354.3 | 105.8 | 197.3 | 53.9 | 2.1 |
+| Hilti exp14 | 178.7 | 68.1 | 45.6 | 47.7 | 4.6 |
+| Hilti UZH area 2 | 712.2 | 316.8 | 439.9 | 101.4 | 42.6 |
+
+"As known live" is each frame's step as worked out when it came in (`.causal` of the experiment
+build below, which also has the fisheye lens that room1 and Hilti need). The bench's `.live` uses
+the steps as they stand at the end, at the scale known then: 50.1 / 21.3 / 107.5 / 67.9 / 300.2 cm.
+
+**Reading.** The 37.4 / 20.4 cm logged on 4 Dec for MH_01 / V1_01 are close to what the right axes
+give with the scale fitted at the stop, but they are not the live error: on MH_01 that is about
+50 cm. Every number has to say whether it is live or after the recording.
+
+**Changed.** `live_check` hands the mounting to the tracker (app branch `fix/live-check-gyro-axes`);
+two phone recordings came out byte-identical. The bench scores `<out>.txt.live` and keeps the other
+value as `se3_at_stop` in `scores.json`. Marked above: the two EuRoC tables of 4/5 Dec; also the
+live columns of `eval/bench/baseline_2026-12-10`. ADVIO's live numbers were not checked: its
+exports are not on this Mac.
+
+**Tried, not in the app.** A joint fit of camera and IMU over the last 6 s, once a second, carried on
+to the current frame: 34.2 / 12.5 / 52.6 / 27.1 / 59.3 cm strictly live, in the order of the table;
+0.04 to 0.16 s median per fit on the Mac, not tried on a phone. Code: app branch
+`experiment/live-window-fit`.
+
+**Still to run:** 5 seeds per sequence with the corrected tools, and the unit tests of the bench
+change.
 
 ## State at the end of 1 Dec 2026
 
