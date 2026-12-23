@@ -65,7 +65,7 @@ than 2 points; the command then exits with 1.
 
 - `live` on TUM-VI: `live_check` has no fisheye model (skipped).
 - Phone recordings: their references are ARKit or ORB-SLAM3; the start-to-end error needs the
-  teammates' walks that end on the marked start (`OPEN_ITEMS.md`, item 2).
+  teammates' walks that end on the marked start (Table 4 of the report).
 - `cpp` on TUM-VI needs the image rebuilt with `mono_inertial_tum_vi` (added to the
   Dockerfile on 10 Dec).
 

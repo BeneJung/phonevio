@@ -8,6 +8,9 @@ Goal: the best odometry we can build ourselves that runs as our own app on an iP
 Fixed decisions: no LiDAR, no Kalibr, no mandatory calibration step, no lookup table of
 per-device constants. ORB-SLAM3 stays the reference pipeline until the own one beats it.
 
+`OPEN_ITEMS.md` and `PLAN.md`, cited in places, were the team's to-do list and schedule. They were
+removed from the repository for the hand-in (23 Dec 2026).
+
 ## Chronology
 
 One line per step, in the order it was done; the section of the same name below has the
@@ -7227,4 +7230,3 @@ earlier work is merged into `main` of each repository.
 the conditions, the three remedies) and the whole-recording fit: five of eight pages,
 twelve places marked as missing, the return-to-start table first among them.
 
-**What comes next** is at the top of `docs/OPEN_ITEMS.md`.
