@@ -386,8 +386,7 @@ same pass runs on an unzipped recording:
 <out>/final_check <recording folder> <out>/walk.txt seed=0
 ```
 
-The result depends on the random seed, and more on some walks than on others: on walk 6 (30 cm in the
-report) four seeds gave 17, 31, 32 and 107 cm from start to end on a Mac. Run a few seeds before
+The result can depend strongly on the random seed: on walk 6 (30 cm in the report) four seeds gave 17, 31, 32 and 107 cm from start to end on a Mac. Run a few seeds before
 you compare.
 
 The app goes down to 15 frames per second when more than a fifth of a recording is dim; add `fps=15`
