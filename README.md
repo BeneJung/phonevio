@@ -21,7 +21,7 @@ shelves, posters; not bare walls), and something to mark a spot on the floor. We
 iPhone 16 and a 16 Pro. LiDAR is not needed.
 
 **1. Install.** Get [PhoneVIO from the App Store](https://apps.apple.com/app/phonevio/id6845967204).
-The report describes **version 1.1.0 (build 14)**. If the App Store still offers 1.0.1, that
+You need **version 1.1.0 (build 16)**. If the App Store still offers 1.0.1, that
 older version has no tutorial and less accurate results: [build 1.1.0 yourself](#build-the-app-yourself).
 
 **2. Start.** Open the app and allow the camera. On the first launch a tutorial leads through one
@@ -82,7 +82,7 @@ result from them: see step 7 of [Reproduce the report](#reproduce-the-report).
 ### Build the app yourself
 
 20 to 30 minutes the first time. You need a Mac with Xcode 27 (we built with 27.2 and 27.3), an
-Apple ID, and the iPhone on a cable. `main` holds build 14, the report's version.
+Apple ID, and the iPhone on a cable. `main` holds build 16, the submitted version.
 
 ```bash
 git clone https://github.com/BeneJung/phonevio-app.git ../app/PhoneVIO
@@ -290,7 +290,8 @@ Convention, same as Kalibr: `t_imu = t_cam + td`.
 ## Reproduce the report
 
 State of 23 Dec 2026. The report's numbers for PhoneVIO's final path come from **build 14** of
-the app (phonevio-app commit `b0bbd41`). They were computed on a Linux PC from the app's Swift
+the app (phonevio-app commit `b0bbd41`). The submitted build 16 runs the same code: only the link to
+the source code in the app and the build number differ. The numbers were computed on a Linux PC from the app's Swift
 sources. The commands below run the same sources on a Mac (Xcode command-line tools needed), so
 expect small differences. Not everything in the report can be computed again from this repository
 yet; [What is still missing](#what-is-still-missing) lists the gaps.
