@@ -1,4 +1,4 @@
-# select.py <scratch> <data/raw>: choosing the best of several runs without ARKit (docs/PLAN.md; user, 1 Dec night).
+# select.py <scratch> <data/raw>: choosing the best of several runs without ARKit (user, 1 Dec night).
 # Pool per recording: five settings x seeds 20-24 (labels sel_*; final_check writes <path>.seg and the fit's
 # scale per map segment). Judges, none using ARKit: J1 rule L (dim share > 20 % -> half rate; a prior on the
 # rate), J2 breaks per minute, J3 share located, J4 fit residual (within one rate only), J5 agreement with the

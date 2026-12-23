@@ -1,11 +1,10 @@
 # Team workflow
 
-How the four of us work together in this repo with Claude Code. `docs/PLAN.md` says what we
-build and when; this file says how. Draft agreed on 26 Nov 2026; change it by PR like any other file.
+How the four of us work together in this repo with Claude Code. This file says how. Draft agreed on 26 Nov 2026; change it by PR like any other file.
 
 ## 1. Split the work (preliminary)
 
-Work packages (WP-A to WP-D) and the schedule stay in `docs/PLAN.md`. Current split as of 26 Nov:
+Current split as of 26 Nov:
 
 | Who | Working on now |
 | --- | --- |
@@ -84,5 +83,5 @@ collected with a date and feed the report. Task ownership stays in GitHub Issues
 - [ ] Bene (repo owner): protect `main` and give everyone write access
 - [ ] Where do we share recordings (polybox, SWITCHdrive, …)?
 
-Already settled in `docs/PLAN.md`: iOS and macOS only, Python via `uv`, feature freeze on 6 Dec,
+Already settled: iOS and macOS only, Python via `uv`, feature freeze on 6 Dec,
 done by 20 Dec.

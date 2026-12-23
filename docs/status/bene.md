@@ -1,11 +1,11 @@
 # Bene – status
 
-**Updated:** 2026-12-22
+**Updated:** 2026-12-23
 
 ## Working on
 - `phonevio compare <recording>`: Our VIO against ORB-SLAM3 (and any loaded trajectory) on one
   recording, one table
-- Review of the lean app branch for the submission
+- README as a demo script, repositories tidied for the hand-in
 
 ## Blocked by
 - –

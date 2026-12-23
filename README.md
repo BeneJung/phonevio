@@ -1,41 +1,112 @@
-# phonevio
+# PhoneVIO
 
-Record with your phone, see a VIO/SLAM trajectory.
+Record a walk with an iPhone and see where you walked, computed on the phone by our own
+visual-inertial odometry. No computer, no calibration, no account.
 
-There are two ways to get there:
+VAMR mini-project 2026, University of Zurich: Benedikt Jung, Benjamin Ohlert, Oscar Thullner,
+Peter Lehmann.
 
-- **PhoneVIO, the iPhone app**, does everything on the phone, without a computer:
-  [App Store](https://apps.apple.com/app/phonevio/id6845967204), source in
-  [phonevio-app](https://github.com/BeneJung/phonevio-app). It runs our own visual-inertial
-  odometry. The report calls the method PhoneVIO; the code and the docs here call it Our VIO.
-- **`phonevio`, the laptop tools in this repository**, run ORB-SLAM3 on a phone recording and
-  hold the benchmark behind the report.
+| Where | What |
+|---|---|
+| [App Store](https://apps.apple.com/app/phonevio/id6845967204) | the app |
+| [phonevio-app](https://github.com/BeneJung/phonevio-app) | the app's source code (Swift) |
+| this repository | the demo below, the laptop tools, the benchmark behind the report, the development log |
+
+The report calls the method PhoneVIO; the code and the docs here call it Our VIO.
+
+## The demo (about 5 minutes)
+
+**You need** an iPhone on iOS 18.6 or later, a well-lit place with things in it (furniture,
+shelves, posters; not bare walls), and something to mark a spot on the floor. We tested on an
+iPhone 16 and a 16 Pro. LiDAR is not needed.
+
+**1. Install.** Get [PhoneVIO from the App Store](https://apps.apple.com/app/phonevio/id6845967204).
+The report describes **version 1.1.0 (build 14)**. If the App Store still offers 1.0.1, that
+older version has no tutorial and less accurate results: [build 1.1.0 yourself](#build-the-app-yourself).
+
+**2. Start.** Open the app and allow the camera. On the first launch a tutorial leads through one
+recording; a few seconds of walking are enough for it. You can open it again in Settings (the gear).
+
+**3. Record a loop.**
+
+1. Mark a spot on the floor. Stand on it, hold the phone upright or sideways and point it at
+   objects 1 to 5 m away.
+2. Tap **New recording**. Move the phone slowly sideways by 30 to 50 cm until the screen says
+   **Ready to record**.
+3. Tap the record button and walk a loop of 20 to 60 m, for 30 to 90 seconds. Walk at a normal, calm
+   pace and take about two seconds for each corner. The path and the map grow on the screen; after
+   some seconds it says **Scale ready**, and from then on the path is in metres.
+4. Come back to the marked spot, point the phone the way it pointed at the start, and tap the button
+   again to stop.
+
+**4. Wait for the result.** The recording's page opens with the live preview and shows
+"Computing the full result: … %". Keep the app open and **do not tap Done yet: Done stops the
+computation**. It takes about 1 to 3 minutes for a walk of 1 to 2 minutes.
+
+**5. What you should see.**
+
+- A verdict: *Good result*, *Usable, with weak spots* or *Not reliable*, with the reasons.
+- The path in the map of the scene. Turn it with one finger, zoom with two.
+- **Path**, the length in metres, and **Start to end**, how far the path ends from where it began.
+  You stood on the same spot, so this is the error of the loop. In the report, 10 of 13 such walks
+  ended within 5 cm.
+- ARKit's path beside ours, for comparison only.
+
+The live preview is much less accurate than the full result, often by metres. That is expected.
+
+**6. Take it with you (optional).** The share button at the top exports the path (TUM, EuRoC or
+KITTI) and the map (PLY, PCD or XYZ), or the whole recording.
+
+### If the result is not good
+
+| You see | Why | What to do |
+|---|---|---|
+| "Move sideways slowly to start the map." does not go away | the phone only turns, or sees little detail | step sideways; point at objects or edges |
+| "Tracking lost: …" while recording | too fast, too dark, or a bare wall | follow the hint and go on; the motion sensors bridge short gaps |
+| "Too dark for … % of the recording" | tracks stick to the camera's noise and the path comes out too short | record again with more light |
+| "No scale: sizes here are unknown" | too little sideways motion | record again and walk, do not only turn |
+| The verdict is good, but Start to end is far from 0 | the loop to the start was not found: the view at the end differs from the start, or the walk was long | end on the same spot *and* facing the same way; keep the loop under about 100 m |
+| "The full result is not computed yet" | Done was tapped, or the app was closed | open the recording from the list and tap **Compute now** |
+
+In our tests one walk of thirteen did not close its loop on the phone, although the same recording
+closes on a computer; computed twice on the phone, it missed its start both times. We have not
+found out why. If that happens to you, record a second loop.
+
+### No iPhone at hand
+
+`uv run phonevio demo` runs the laptop pipeline (ORB-SLAM3, not our method) on a public iPhone
+recording: see [Quick start](#quick-start). Our own recordings are on
+[Polybox](https://polybox.ethz.ch/index.php/s/DyRzDpMrLqCRWHn), and a Mac can compute the app's
+result from them: see step 7 of [Reproduce the report](#reproduce-the-report).
+
+### Build the app yourself
+
+20 to 30 minutes the first time. You need a Mac with Xcode 27 (we built with 27.2 and 27.3), an
+Apple ID, and the iPhone on a cable. `main` holds build 14, the report's version.
+
+```bash
+git clone https://github.com/BeneJung/phonevio-app.git ../app/PhoneVIO
+open ../app/PhoneVIO/PhoneVIO.xcodeproj
+```
+
+1. If the build later asks for the Metal Toolchain, install it: Xcode > Settings > Components
+   (about 850 MB), or `xcodebuild -downloadComponent MetalToolchain`.
+2. In Xcode, click the project "PhoneVIO" on the left, target "PhoneVIO", tab "Signing &
+   Capabilities". Choose your Apple ID under "Team" and change "Bundle Identifier" to something of
+   your own, for example `com.<your name>.phonevio`.
+3. Connect the iPhone, tap Trust on it, and switch on Developer Mode (Settings > Privacy & Security >
+   Developer Mode; the phone restarts). Choose the iPhone in the bar at the top of Xcode.
+4. Press Run (the triangle).
+5. With a free Apple ID the phone first refuses to open the app: Settings > General > VPN & Device
+   Management > your Apple ID > Trust. The app then runs for seven days.
+
+## The laptop tools
 
 `phonevio` takes a camera + IMU recording from a smartphone, checks it for everything that
 usually makes visual-inertial odometry fail, calibrates what it can without a calibration
 target, converts the data, runs ORB-SLAM3 in Docker and plots the result. When something is
-wrong it says what and how to fix it.
-
-VAMR mini-project 2026, University of Zurich. Status and open work: [docs/PLAN.md](docs/PLAN.md).
-
-## Reproduce it step by step
-
-(To compute the report's numbers again, see [Reproduce the report](#reproduce-the-report).)
-
-Three stages; each works without the next. Times are from a MacBook Pro M2 Pro unless noted.
-
-| Stage | You need | Time | What you should see at the end |
-|---|---|---|---|
-| 1 The pipeline on a public recording | A Mac or Linux computer, Docker, uv | 10-25 min the first time (most of it builds the ORB-SLAM3 image: 20-25 min on an M2 Pro, about 7 min on an M5 Pro), 2 min after | A trajectory plot opens; the terminal prints the error against ARKit (6-16 cm) |
-| 2 Your own recording through the pipeline | Stage 1 and an iPhone with the app of stage 3, or a Pro iPhone with Stray Scanner from the App Store | 5 min | `runs/<session>/viewer.html` with your path |
-| 3 Everything on the phone | An iPhone on iOS 18.6 or later | A few minutes from the App Store; 20-30 min to build it yourself (Mac with Xcode, Apple ID, cable) | The map grows on the screen while you record; a result page with the path in metres afterwards |
-
-1. **Stage 1** is [Quick start](#quick-start) below: five commands, no phone.
-2. **Stage 2** is [Your own recording](#your-own-recording).
-3. **Stage 3** is [The app: everything on the phone](#the-app-everything-on-the-phone).
-
-If a command stops with a message, [When something goes wrong](#when-something-goes-wrong)
-lists the common ones.
+wrong it says what and how to fix it. This is where the project started; the demo above does not
+need it.
 
 ## Quick start
 
@@ -112,67 +183,16 @@ phone's hotspot). The same page can record in the browser with no app at all. Th
 experimental and has not run on a real phone: certificate warning once, motion sensors at
 about 60 Hz, no focus lock, and no camera intrinsics, so the focal length is a guess.
 
-## The app: everything on the phone
-
-PhoneVIO records video, camera intrinsics and motion sensors on an iPhone, without LiDAR and
-without a calibration step, and computes on the phone. It started from Stray Scanner (MIT).
+## How the app works
 
 - **While recording:** our own visual-inertial odometry (Swift, no library) draws the path
   and the map as they grow, and warns before tracking is lost.
 - **After the recording:** the same odometry once more on the stored video at full quality,
-  with a local map, loop closing and one fit over the whole recording. The recording's page
-  shows the path in metres, the map and the distance between start and end, with ARKit's path
-  beside it for comparison.
-- **Export:** path as TUM, EuRoC or KITTI, map as PLY, PCD or XYZ, z up; or the whole
-  recording for `phonevio run` on the computer.
+  with a local map, loop closing and one fit over the whole recording.
 
-ORB-SLAM3 (our plain 1:1 Swift port, GPLv3) is not in this app; it is on the app repository's
-branch `full` (tag `full-1.0.1-b5`).
-
-### Install
-
-From the [App Store](https://apps.apple.com/app/phonevio/id6845967204). The report's numbers are
-from build 14 (commit `b0bbd41`); on 22 Dec 2026 the App Store still had the earlier version
-1.0.1. To get exactly build 14, build it yourself.
-
-### Build it yourself (20-30 min the first time)
-
-You need a Mac with Xcode 16 or later (built here with Xcode 27.2). The app is all Swift; no
-library has to be built first. Clone it beside this folder, where the benchmark looks for it:
-
-```bash
-git clone https://github.com/BeneJung/phonevio-app.git ../app/PhoneVIO
-git -C ../app/PhoneVIO checkout b0bbd41      # build 14, the report's version
-open ../app/PhoneVIO/PhoneVIO.xcodeproj
-```
-
-In Xcode:
-
-1. Click the project "PhoneVIO" in the left column, target "PhoneVIO", tab "Signing
-   & Capabilities". Choose your Apple ID under "Team", and change "Bundle Identifier" to
-   something of your own (for example `com.<your name>.phonevio`).
-2. Connect the iPhone by cable and choose it in the bar at the top. The first time the
-   phone asks to trust the computer; it also needs Developer Mode (Settings > Privacy &
-   Security > Developer Mode, then restart).
-3. Press Run (the triangle). With a free Apple ID the phone refuses to open the app the
-   first time: Settings > General > VPN & Device Management > your Apple ID > Trust. The app
-   then runs for seven days before it must be installed again.
-
-### First recording (3 min)
-
-1. Open the app. On the first launch a tutorial leads through a recording; it can be opened
-   again from the settings (the gear). Otherwise tap "New recording".
-2. Move sideways by 30-50 cm until the screen says "Ready to record". Press record and move
-   slowly around the scene. The path is in metres after about 6 s. Tap the map to enlarge it.
-3. Come back to where you started and stop. The recording's page shows the preview at once;
-   the full result follows by itself (46-200 s for walks of 33-123 s when the phone did nothing
-   else). "Start to end" is how far the path ends from its start. The same page opens later from
-   the list.
-4. Export sends the result or the recording. The recording is the folder that `phonevio run`
-   reads (stage 2).
-
-What was measured, on which recordings, and what is still untested on a phone:
-[docs/OWN_VIO.md](docs/OWN_VIO.md).
+It started from Stray Scanner (MIT). ORB-SLAM3 (our plain 1:1 Swift port, GPLv3) is not in this app; it is
+on the app repository's branch `full` (tag `full-1.0.1-b5`). What was measured, on which
+recordings, and what is still untested on a phone: [docs/OWN_VIO.md](docs/OWN_VIO.md).
 
 ## What `run` does
 
@@ -269,7 +289,7 @@ Convention, same as Kalibr: `t_imu = t_cam + td`.
 
 ## Reproduce the report
 
-State of 22 Dec 2026. The report's numbers for PhoneVIO's final path come from **build 14** of
+State of 23 Dec 2026. The report's numbers for PhoneVIO's final path come from **build 14** of
 the app (phonevio-app commit `b0bbd41`). They were computed on a Linux PC from the app's Swift
 sources. The commands below run the same sources on a Mac (Xcode command-line tools needed), so
 expect small differences. Not everything in the report can be computed again from this repository
@@ -277,21 +297,20 @@ yet; [What is still missing](#what-is-still-missing) lists the gaps.
 
 | In the report | From this repository |
 |---|---|
-| Table 2 and Fig. 4: EuRoC and TUM-VI rooms, PhoneVIO and ORB-SLAM3 | yes, steps 1-4 |
-| Table 2 and Fig. 4: TUM-VI corridors, Hilti, DM-VIO | not yet |
-| Fig. 5: top views | the trajectories yes (step 4), the plot not yet |
-| Fig. 6: relative error; the 4-DoF errors in the text | not yet |
-| Live path against ground truth (text, Figs. 5 and 6) | yes, step 5; see the note there |
-| Q2: what each component contributes | EuRoC and TUM-VI rooms yes, step 6; corridors not yet |
+| Table 2 and Fig. 6: EuRoC and TUM-VI rooms, PhoneVIO and ORB-SLAM3 | yes, steps 1-4 |
+| Table 2 and Fig. 6: TUM-VI corridors, Hilti, DM-VIO | not yet |
+| Fig. 4: top views | the trajectories yes (step 4), the plot not yet |
+| Fig. 5: relative error; the 4-DoF errors in the text | not yet |
+| Live path against ground truth (text, Figs. 4 and 5) | yes, step 5; see the note there |
+| Sec. 4.3, ablation | EuRoC and TUM-VI rooms yes, step 6; corridors not yet |
 | Table 3: return to start on the corridors | not yet |
 | Table 4: walks with our phones | recordings public, computed by the app (step 7); the table's script not yet |
-| Q4 and Fig. 7: self-calibration, injected time offsets | not yet |
+| Sec. 4.5 and Fig. 7: self-calibration, injected time offsets | not yet |
 
 **1. The app's code beside this folder.** The benchmark compiles it.
 
 ```bash
 git clone https://github.com/BeneJung/phonevio-app.git ../app/PhoneVIO
-git -C ../app/PhoneVIO checkout b0bbd41
 ```
 
 **2. Data.** Unpack outside the repository.
@@ -330,21 +349,16 @@ and the coverage. `pass` is PhoneVIO's final path, `cpp` is upstream ORB-SLAM3 4
 hours: single runs took from 1 to about 11 minutes on an M2 Pro. Keep at most 3-4 jobs at a time
 (`--parallel`, default 2).
 
-**5. Live path.** The measuring tool had two faults until 22 Dec 2026 (gyro axes on datasets, and
-a scale fitted over the whole run); they are fixed on the app's `main`, not in `b0bbd41`. The live
-path itself is the same in both.
+**5. Live path.** The measuring tool had a fault until 22 Dec 2026 (gyro axes on datasets). Commit
+`14c5318` is build 14 with only that tool fixed, so use it for this step and go back to `main` after.
 
 ```bash
-git -C ../app/PhoneVIO checkout main
+git -C ../app/PhoneVIO checkout 14c5318
 uv run phonevio bench run <out>/live --set euroc --methods live --seeds 5
-git -C ../app/PhoneVIO checkout b0bbd41
+git -C ../app/PhoneVIO checkout main
 ```
 
-The report's live numbers of 22 Dec (70 cm on the EuRoC test flights) were very likely measured
-before that fix, so expect other values here: MH_01 gives about 50 cm with the
-corrected tool ([docs/OWN_VIO.md](docs/OWN_VIO.md), 22 Dec).
-
-**6. What each component contributes** (Q2), one run per sequence. Save as `ablation.yaml`:
+**6. Ablation** (Sec. 4.3), one run per sequence. Save as `ablation.yaml`:
 
 ```yaml
 variants:
@@ -372,6 +386,10 @@ same pass runs on an unzipped recording:
 <out>/final_check <recording folder> <out>/walk.txt seed=0
 ```
 
+The result depends on the random seed, and more on some walks than on others: on walk 6 (30 cm in the
+report) four seeds gave 17, 31, 32 and 107 cm from start to end on a Mac. Run a few seeds before
+you compare.
+
 The app goes down to 15 frames per second when more than a fifth of a recording is dim; add `fps=15`
 for those.
 
@@ -391,11 +409,11 @@ for those.
 |---|---|
 | All tables and figures | the result files behind the report, and the scripts that turn them into its tables and figures |
 | Final path as the report computed it | the Linux build of the app's sources and its video reader |
-| DM-VIO in Table 2, Table 3 and Fig. 6 | the scripts and settings that run DM-VIO (commit e306328) |
-| TUM-VI corridors (Tables 2 and 3, Q2) | corridor support in `eval/bench/prepare.py` and `sets.yaml`; the script for the return-to-start error |
+| DM-VIO in Table 2, Table 3 and Fig. 5 | the scripts and settings that run DM-VIO (commit e306328) |
+| TUM-VI corridors (Tables 2 and 3, Sec. 4.3) | corridor support in `eval/bench/prepare.py` and `sets.yaml`; the script for the return-to-start error |
 | Hilti in Table 2 | the converter, its sequences in the benchmark, and ORB-SLAM3's settings with 3000 features (branch `bene/4dof-ate` has the first two) |
-| 4-DoF error and Fig. 6 | the 4-DoF and relative errors in the benchmark (branch `bene/4dof-ate`) |
-| Q4 and Fig. 7 | the script that shifts the IMU clock, and the one that compares the estimates with the calibration |
+| 4-DoF error and Fig. 5 | the 4-DoF and relative errors in the benchmark (branch `bene/4dof-ate`) |
+| Sec. 4.5 and Fig. 7 | the script that shifts the IMU clock, and the one that compares the estimates with the calibration |
 | Table 4 | the script that reads the walks' results, and a README beside the recordings |
 
 ## Compare methods on one recording
@@ -458,3 +476,7 @@ Background and sources: [docs/RESEARCH.md](docs/RESEARCH.md).
 - The parallax check cannot tell translation from rolling-shutter skew, so during fast
   rotation it can report parallax that is not there.
 - The Kalibr path (target-based reference calibration) is not implemented yet.
+
+## Licence
+
+MIT ([LICENSE](LICENSE)). The app has its own licence, see its repository.
