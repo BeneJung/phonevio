@@ -479,4 +479,6 @@ Background and sources: [docs/RESEARCH.md](docs/RESEARCH.md).
 
 ## Licence
 
-MIT ([LICENSE](LICENSE)). The app has its own licence, see its repository.
+Copyright (C) 2026 Benedikt Jung, Benjamin Ohlert, Oscar Thullner, Peter Lehmann.
+
+This project is licensed under the GNU General Public License v3.0, see [LICENSE](LICENSE).
