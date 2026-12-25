@@ -1,0 +1,36 @@
+sequences:
+  # EuRoC, all eleven (ASL format; ground truth from state_groundtruth_estimate0)
+  MH_01: {folder: euroc-MH_01_easy}
+  MH_02: {folder: euroc-MH_02_easy}
+  MH_03: {folder: euroc-MH_03_medium}
+  MH_04: {folder: euroc-MH_04_difficult}
+  MH_05: {folder: euroc-MH_05_difficult}
+  V1_01: {folder: euroc-V1_01_easy}
+  V1_02: {folder: euroc-V1_02_medium}
+  V1_03: {folder: euroc-V1_03_difficult}
+  V2_01: {folder: euroc-V2_01_easy}
+  V2_02: {folder: euroc-V2_02_medium}
+  V2_03: {folder: euroc-V2_03_difficult}
+  # TUM-VI rooms, 512 px (motion capture over the whole length)
+  room1: {folder: tumvi-room1, kind: tumvi}
+  room2: {folder: tumvi-room2, kind: tumvi}
+  room3: {folder: tumvi-room3, kind: tumvi}
+  room4: {folder: tumvi-room4, kind: tumvi}
+  room5: {folder: tumvi-room5, kind: tumvi}
+  room6: {folder: tumvi-room6, kind: tumvi}
+  # Hilti SLAM Challenge, handheld, the sequences with dense 6-DoF ground truth (21 Dec 2026):
+  # eval/bench/hilti_to_asl.py, then prepare.py hilti. Fisheye cam0 as TUM-VI; ground truth
+  # level with z up (checked with its own orientation and the accelerometer: within 0.2 deg)
+  hilti-exp14: {folder: hilti-exp14_basement_2, kind: tumvi}
+  hilti-uzh2: {folder: hilti-uzh_tracking_area_2, kind: tumvi}
+  # TUM-VI corridors (ground truth only in the start/end room)
+  corridor1: {folder: tumvi-corridor1, kind: tumvi}
+  corridor2: {folder: tumvi-corridor2, kind: tumvi}
+  corridor3: {folder: tumvi-corridor3, kind: tumvi}
+  corridor4: {folder: tumvi-corridor4, kind: tumvi}
+  corridor5: {folder: tumvi-corridor5, kind: tumvi}
+
+sets:
+  report: [MH_01, MH_02, MH_03, MH_04, MH_05, V1_01, V1_02, V1_03, V2_01, V2_02, V2_03,
+           room1, room2, room3, room4, room5, room6, corridor1, corridor2, corridor3, corridor4, corridor5]
+  hilti: [hilti-exp14, hilti-uzh2]

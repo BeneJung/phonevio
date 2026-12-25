@@ -23,6 +23,7 @@ dist/
 !/eval/adaptive/
 !/eval/across_loss/
 !/eval/batch/
+!/eval/report/
 !/eval/bench/
 !/eval/lidar/
 
