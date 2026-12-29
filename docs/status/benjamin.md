@@ -1,10 +1,11 @@
 # Benjamin – status
 
-**Updated:** 2026-12-25
+**Updated:** 2026-12-29
 
 ## Working on
 - Final report (Overleaf): one column, 7 pages, build-14 numbers throughout
-- `eval/report/`: the scripts behind the report's tables and figures (this branch)
+- `eval/report/`: the scripts behind the report's tables and figures, now with the ORB-SLAM3 and
+  DM-VIO runs, the shifted IMU clock and the lever-arm comparison (this branch)
 
 ## Blocked by
 - –

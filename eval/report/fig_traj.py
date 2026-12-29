@@ -2,7 +2,7 @@
 
 For each method the run with the median SE3 ATE is drawn, SE3-aligned as in the scores.
 PhoneVIO final: out/main; PhoneVIO live: out/livefix/<seq>_<seed>.txt.live (strictly live);
-ORB-SLAM3: bench/<seq>/cpp/run<k>.txt. DM-VIO is left out (it crashed when rerun for this figure).
+ORB-SLAM3: bench/<seq>/cpp/run<k>.txt. DM-VIO is left out.
 
     uv run python eval/report/fig_traj.py <out.pdf>
 """

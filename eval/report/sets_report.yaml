@@ -29,8 +29,29 @@ sequences:
   corridor3: {folder: tumvi-corridor3, kind: tumvi}
   corridor4: {folder: tumvi-corridor4, kind: tumvi}
   corridor5: {folder: tumvi-corridor5, kind: tumvi}
+  # time-offset test (shift_imu.py): IMU clock shifted by -30, -10, +10, +30 ms
+  MH_03_offm30: {folder: off-MH_03_offm30}
+  MH_03_offm10: {folder: off-MH_03_offm10}
+  MH_03_offp10: {folder: off-MH_03_offp10}
+  MH_03_offp30: {folder: off-MH_03_offp30}
+  MH_05_offm30: {folder: off-MH_05_offm30}
+  MH_05_offm10: {folder: off-MH_05_offm10}
+  MH_05_offp10: {folder: off-MH_05_offp10}
+  MH_05_offp30: {folder: off-MH_05_offp30}
+  V1_02_offm30: {folder: off-V1_02_offm30}
+  V1_02_offm10: {folder: off-V1_02_offm10}
+  V1_02_offp10: {folder: off-V1_02_offp10}
+  V1_02_offp30: {folder: off-V1_02_offp30}
+  V2_02_offm30: {folder: off-V2_02_offm30}
+  V2_02_offm10: {folder: off-V2_02_offm10}
+  V2_02_offp10: {folder: off-V2_02_offp10}
+  V2_02_offp30: {folder: off-V2_02_offp30}
 
 sets:
   report: [MH_01, MH_02, MH_03, MH_04, MH_05, V1_01, V1_02, V1_03, V2_01, V2_02, V2_03,
            room1, room2, room3, room4, room5, room6, corridor1, corridor2, corridor3, corridor4, corridor5]
   hilti: [hilti-exp14, hilti-uzh2]
+  shifted: [MH_03_offm30, MH_03_offm10, MH_03_offp10, MH_03_offp30,
+            MH_05_offm30, MH_05_offm10, MH_05_offp10, MH_05_offp30,
+            V1_02_offm30, V1_02_offm10, V1_02_offp10, V1_02_offp30,
+            V2_02_offm30, V2_02_offm10, V2_02_offp10, V2_02_offp30]
