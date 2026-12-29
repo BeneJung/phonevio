@@ -7,7 +7,7 @@ against ORB-SLAM3 at once. Code: `src/phonevio/bench.py`, command `phonevio benc
 
 | Method | What runs | Runs |
 |---|---|---|
-| `live` | Our VIO's live chain, causal (`app/PhoneVIO/scripts/live_check`, `lens=1`) | seeds 0..n-1 |
+| `live` | Our VIO's live chain, each position as known when its frame came in (`app/PhoneVIO/scripts/live_check`, `lens=1`, `run<k>.txt.live`) | seeds 0..n-1 |
 | `pass` | Our VIO's pass after a recording, loop closing and whole fit (`scripts/final_check`, lens from `recording/lens.txt`) | seeds 0..n-1 |
 | `port` | ORB-SLAM3 (our plain 1:1 Swift port), mono-inertial (`scripts/oss_run`) | once (deterministic) |
 | `cpp` | upstream C++ ORB-SLAM3 4452a3c, mono-inertial, Docker image of `docker/orbslam3` | n (threads make runs differ) |
@@ -65,6 +65,10 @@ windows aligned on their own, coverage (poses / images; ORB-SLAM3 writes only it
 start-to-end distance, wall time per frame, peak memory. ORB-SLAM3's inertial poses are the
 IMU's; they are moved to the camera centre with `t_imu_cam` of the export before scoring.
 
+`live` is scored from `run<k>.txt.live`. `run<k>.txt` has the scale fitted over the whole run at
+the stop, so it is not causal; its ATE is in `scores.json` as `se3_at_stop`. Until 22 Dec 2026
+the `live` column was that second value.
+
 **RPG toolbox scores** (21 Dec 2026, beside the others; the gate does not use them):
 - *4-DoF ATE*: ATE RMSE after aligning only yaw and translation, the standard for VIO,
   which observes gravity (Zhang and Scaramuzza 2018, `posyaw` in rpg_trajectory_evaluation).
@@ -88,7 +92,7 @@ than 2 points; the command then exits with 1.
 
 - `live` on TUM-VI: `live_check` has no fisheye model (skipped).
 - Phone recordings: their references are ARKit or ORB-SLAM3; the start-to-end error needs the
-  teammates' walks that end on the marked start (`OPEN_ITEMS.md`, item 2).
+  teammates' walks that end on the marked start (Table 4 of the report).
 - `cpp` on TUM-VI needs the image rebuilt with `mono_inertial_tum_vi` (added to the
   Dockerfile on 10 Dec).
 

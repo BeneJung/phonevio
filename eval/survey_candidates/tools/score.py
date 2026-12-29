@@ -1,10 +1,10 @@
 """Score run.sh outputs: live chain on the eight EuRoC exports (cm from euroc/reference_tum.txt)
 and the full pass on the five phone recordings (reference_check against ARKit)."""
-import sys, glob, re, subprocess, statistics as st
+import sys, glob, pathlib, re, subprocess, statistics as st
 import numpy as np
 from phonevio.evaluate import umeyama
 B = "/private/tmp/claude-501/s/902072571976/scratchpad/cand"
-C = "/Users/bejung/Documents/01 Studium/Master ETH-UZH/Kurse/VAMR - Vision Algorithms for Mobile Robotics (UZH)/4 Projekt/Mini-Project 2026 - Smartphone VIO/code"
+C = str(pathlib.Path(__file__).resolve().parents[3])   # this repository
 LIVE = ["advio-15", "9559250e9a", "76f5cdbb01", "iphone-lego1", "iphone-lego2", "iphone-lego3", "iphone-pots1", "iphone-pots2"]
 FULL = {"74f9907916": "phone-2026-11-30", "5027634d8d": "phone-2026-11-30", "77140aa721": "phone-2026-11-30",
         "9559250e9a": "stray-nolidar", "76f5cdbb01": "stray-se"}

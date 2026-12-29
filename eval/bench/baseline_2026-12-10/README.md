@@ -13,4 +13,9 @@ Plausibility against `docs/OWN_VIO.md`: live MH_01 / V1_01 37.4 / 20.4 cm (as lo
 the frames (logged for ORB-SLAM3 7.1 at 75 % / 3.5 / 3.85 at 96 %). Moving the port's IMU poses to
 the camera centre (`t_imu_cam`) matters: without it MH_01 8.2 and room1 9.3 cm.
 
+**Live columns, 22 Dec 2026:** they are the path with the scale fitted at the stop, not the one
+known live, and on MH_01 / V1_01 the tracker got wrongly turned gyro axes. `phonevio bench`
+scores the live path since then: do not gate `live` against this baseline (`docs/OWN_VIO.md`,
+"Live numbers on datasets corrected"). `pass` and `port` are unaffected.
+
 Use as the gate: `uv run phonevio bench score <out> --set quick --baseline eval/bench/baseline_2026-12-10/scores.json`.

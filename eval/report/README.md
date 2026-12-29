@@ -1,12 +1,14 @@
 # How the report's numbers were computed (build 14)
 
 Scripts behind the final report's tables and figures (app build 14, phonevio-app `b0bbd41`, frozen
-22 Dec 2026). Each script's docstring says what it reads and writes. The report's data files
-(`report/data/` in the Overleaf project) are copies of what these scripts write.
+22 Dec 2026). Each script's docstring says what it reads and writes. The results behind the report
+are in [`data/`](data): `b14_*.json` are copies of what these scripts write; `scores_main.json`,
+`scores_hilti.json` and `offsets.json` hold ORB-SLAM3's and DM-VIO's scores. So the figures can be
+drawn without running anything.
 
-Checked on 25 Dec 2026: rerun from the stored runs, these scripts give the report's
+Checked on 29 Dec 2026: rerun from the stored runs, these scripts give the report's
 `data/b14_*.json` files value for value, and the same pictures for Figs. 1 and 4-7 and the same
-rows of Table 4. `build_final.sh b0bbd41` rebuilt the final stage, and the rebuilt binary gave a
+rows of Table 4 (drift: see Caveats). `build_final.sh b0bbd41` rebuilt the final stage, and the rebuilt binary gave a
 byte-identical path to the stored run (V1_02, seed 0).
 
 ## Setup
@@ -16,14 +18,12 @@ byte-identical path to the stored run (V1_02, seed 0).
   this branch (4-DoF ATE and relative error).
 - Large files live outside the repository in one work folder: `PHONEVIO_WORK`, default
   `~/vamr-eval`. It contains:
-  - `broot/<folder>/`: one prepared sequence each. The `euroc/` export and the `recording/` in the
-    app's format were made with `eval/ground_truth/make_export.py` and `make_recording.py`, with
-    `recording/size.txt` (`ffprobe` width and height) beside it. The folder names are in
+  - `broot/<folder>/`: one prepared sequence each, see Data below. The folder names are in
     `sequences.py`; `sets_report.yaml` lists the sequences for `phonevio.bench`.
   - `out/<variant>/`: the app's runs.
   - `bench/<seq>/{cpp,dmvio}/run<k>.txt`: ORB-SLAM3 and DM-VIO runs.
   - `bench14/`: the scores written here.
-  - `data/`: the original datasets, read by `run_dmvio.py` (folders in its docstring).
+  - `data/` in the work folder: the original datasets, read by `run_dmvio.py` (folders in its docstring).
   - `places.pvoc`: the app's `PhoneVIO/places.pvoc` at `b0bbd41`.
 - Tools:
   - Swift 6.1 for Linux and ffmpeg/ffprobe, for the builds.
@@ -37,6 +37,10 @@ byte-identical path to the stored run (V1_02, seed 0).
   needs the archives' `dso/` folder as well.
 - Hilti: exp14 basement 2 (2022) and UZH tracking area 2 (2021). Development only. Converted with
   `eval/bench/hilti_to_asl.py` and `prepare.py hilti` (see `eval/bench/README.md`).
+- Prepare each sequence with `eval/bench/prepare.py euroc|tumvi|hilti <folder> --examples
+  <ORB_SLAM3/Examples>` and `PHONEVIO_BENCH_ROOT=<work>/broot`. The report's videos were encoded
+  before commit `4daf1a6`; for exactly those, use `make_recording.py` of commit `b3b7baf`. With
+  today's encoding (seeds 0 and 1) V1_02 stays at 3.3 cm, but corridor4 gets 17-19 cm instead of 14.
 - Phone walks: polybox https://polybox.ethz.ch/index.php/s/DyRzDpMrLqCRWHn
   - "Recordings Peter/" = iPhone 16 Pro, "ClosedLoop_rec/" = iPhone 16.
   - Table 4 walk numbers to walk ids: 1=256c58cf5e 2=4a80cf92c8 3=5915800990 4=8be5f9f6f0
@@ -87,7 +91,7 @@ Settings of the compared methods (details in the two scripts' docstrings):
 | Sec. 4.3 ablation | `score_final.py odo`, `noloop`, `nofit` | `data/b14_{odo,noloop,nofit}.json` |
 | Sec. 4.5 accuracy with the calibrated lever arm | `score_final.py calib` | `data/b14_calib.json` |
 | Table 3 (return to start on the corridors) | `return_to_start.py` | `bench14/rts.json` -> `data/b14_rts.json` |
-| Sec. 4.2 PhoneVIO on the frames ORB-SLAM3 covers | `same_span.py <report data dir>` | `data/b14_same_span.json` |
+| Sec. 4.2 PhoneVIO on the frames ORB-SLAM3 covers | `same_span.py eval/report/data` | `data/b14_same_span.json` |
 | Sec. 4.2 live path (strictly live: 71 cm mean) | `score_live.py bench14/livefix.json` | `data/b14_livefix.json` |
 | Table 2 (ORB-SLAM3, DM-VIO) | `score_baselines.py report <out.json>`, `score_baselines.py hilti <out.json>` | `data/scores_main.json`, `data/scores_hilti.json` (keys `cpp`, `dmvio`) |
 | Sec. 4.5 estimated lever arm and delay vs. calibration | `lever_arm.py` | printed |
@@ -128,6 +132,8 @@ overlap another recording or computation on the same phone: walks 1, 6, 8, 9, 10
   traced. The PC build is deterministic.
 - DM-VIO is not stable everywhere: on MH_04 one of the report's five runs failed. It also reacts to
   tiny changes of its input files, so `run_dmvio.py` writes them exactly as DM-VIO's own tools do.
+- Table 4's drift: the report gives walks 2, 9 and 13 as 54, 37 and 54 cm; the medians from the logs
+  are 54.7, 37.9 and 54.8 cm, so `walks.py` prints 55, 38 and 55.
 - The raw ORB-SLAM3 and DM-VIO runs behind Table 2 no longer exist, only their scores in the
   report's data files. The scripts here were checked with new runs on 29 Dec 2026 (SE3 ATE in cm):
 

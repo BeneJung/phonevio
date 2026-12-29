@@ -93,11 +93,17 @@ def test_sets_plan_score_table_gate(tmp_path):
     for job in jobs:  # pretend they ran: live 1-3 cm off, port exact
         job.out.parent.mkdir(parents=True, exist_ok=True)
         off = 0.0 if job.method == "port" else 0.01 * (job.run + 1)
-        _write_traj(job.out, t, p + off * np.sin(np.arange(len(t)))[:, None])
+        wobble = np.sin(np.arange(len(t)))[:, None]
+        _write_traj(job.out, t, p + off * wobble)
+        if job.base == "live":  # as known live: three times as far off as at the stop
+            _write_traj(job.out.with_name(job.out.name + ".live"), t, p + 3 * off * wobble)
         job.meta.write_text(json.dumps({"exit": 0, "wall_s": 4.0, "rss_mb": 100.0}))
     scores = bench.score_all(chosen, ["live", "port"], tmp_path / "out")
     assert scores["A"]["port"]["se3"]["median"] < 1e-3  # file rounding only
     assert scores["A"]["live"]["se3"]["n"] == 3
+    live = scores["A"]["live"]  # scored as known live; the fit at the stop is kept beside it
+    assert abs(live["se3"]["median"] / live["se3_at_stop"]["median"] - 3.0) < 0.05
+    assert "se3_at_stop" not in scores["A"]["port"]
     assert abs(scores["A"]["live"]["ms_per_frame"]["median"] - 10.0) < 1e-9
     text = bench.table(scores, ["live", "port"])
     assert "| A |" in text and "**0.0**" in text
@@ -106,6 +112,23 @@ def test_sets_plan_score_table_gate(tmp_path):
     worse["A"]["live"]["se3"]["median"] += 5.0
     verdicts = {(r["sequence"], r["method"]): r["verdict"] for r in bench.compare(worse, scores)}
     assert verdicts[("A", "live")] == "worse" and verdicts[("A", "port")] == "level"
+
+
+def test_live_without_live_file_is_not_scored_at_stop(tmp_path):
+    _sequence(tmp_path, "a")
+    seq = bench.Sequence("A", tmp_path / "a", "euroc")
+    t, p = _path()
+    folder = tmp_path / "out" / "A"
+    for name in ("live", "variant", "pass"):
+        (folder / name).mkdir(parents=True)
+        _write_traj(folder / name / "run0.txt", t, p)
+        (folder / name / "run0.run.json").write_text(
+            json.dumps({"exit": 0, "wall_s": 1.0, "rss_mb": None}))
+    s = bench.score_all([seq], ["live", "variant", "pass"], tmp_path / "out",
+                        {"variant": "live"})["A"]
+    for name in ("live", "variant"):
+        assert s[name]["failed"] == 1 and s[name]["coverage"]["median"] == 0.0
+    assert s["pass"]["failed"] == 0
 
 
 def test_variants_plan_and_command(tmp_path):

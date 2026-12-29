@@ -4,6 +4,7 @@
                                      (make_recording.py), orbslam3.yaml (upstream's
                                      Monocular-Inertial/EuRoC.yaml)
   tumvi <dataset-roomN_512_16>   -> <root>/tumvi-roomN/: the same, with Monocular-Inertial/TUM-VI.yaml
+                                     (also dataset-corridorN_512_16 -> tumvi-corridorN/)
   hilti <ASL folder>             -> <root>/hilti-<name>/: the same, with the folder's own
                                      orbslam3.yaml (`hilti_to_asl.py` writes both from a bag)
   phone <session folder>         -> <root>/<session>/: euroc/ and orbslam3.yaml by
@@ -41,16 +42,24 @@ def _py(script: Path, *args: Path) -> None:
     subprocess.run([sys.executable, "-I", str(script), *map(str, args)], check=True, cwd=GT)
 
 
+def _video_size(recording: Path) -> None:
+    """size.txt (width height), which the Linux build of eval/report reads."""
+    size = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                           "stream=width,height", "-of", "csv=p=0:s=\\ ",
+                           str(recording / "rgb.mp4")], check=True, capture_output=True, text=True)
+    (recording / "size.txt").write_text(size.stdout)
+
+
 def dataset(kind: str, seq: Path, root: Path, examples: Path) -> Path:
     if kind == "euroc":
         name, settings = f"euroc-{seq.name}", examples / "Monocular-Inertial" / "EuRoC.yaml"
     elif kind == "hilti":
         name, settings = f"hilti-{seq.name}", seq / "orbslam3.yaml"
     else:
-        m = re.search(r"room(\d)", seq.name)
+        m = re.search(r"(?:room|corridor)\d", seq.name)
         if not m:
-            raise SystemExit(f"{seq.name}: expected a TUM-VI room sequence (dataset-roomN_512_16)")
-        name, settings = f"tumvi-room{m.group(1)}", examples / "Monocular-Inertial" / "TUM-VI.yaml"
+            raise SystemExit(f"{seq.name}: expected a TUM-VI room or corridor (dataset-roomN_512_16)")
+        name, settings = f"tumvi-{m.group()}", examples / "Monocular-Inertial" / "TUM-VI.yaml"
     if not settings.is_file():
         raise SystemExit(f"no settings at {settings} (--examples <ORB_SLAM3/Examples>)")
     out = root / name
@@ -60,6 +69,8 @@ def dataset(kind: str, seq: Path, root: Path, examples: Path) -> Path:
         _py(GT / "make_export.py", seq, out / "euroc", *extra)
     if not (out / "recording" / "imu.csv").is_file():
         _py(GT / "make_recording.py", seq, out / "recording", *extra)
+    if not (out / "recording" / "size.txt").is_file() and shutil.which("ffprobe"):
+        _video_size(out / "recording")
     if not (out / "orbslam3.yaml").is_file():
         shutil.copy(settings, out / "orbslam3.yaml")
     return out

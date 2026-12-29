@@ -35,7 +35,7 @@ def main() -> None:
                 src = src_dir / f"{q.name}_{k}{suffix}"
                 if not src.is_file() or not src.stat().st_size:
                     continue
-                dst = root / q.name / "live" / f"run{k}.txt"
+                dst = root / q.name / "path" / f"run{k}.txt"
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy(src, dst)
                 log = src_dir / f"{q.name}_{k}.log"
@@ -49,7 +49,7 @@ def main() -> None:
                     json.dumps(
                         {
                             "sequence": q.name,
-                            "method": "live",
+                            "method": "path",
                             "run": k,
                             "exit": 0,
                             "wall_s": float(m.group(1)) if m else 0.0,
@@ -59,9 +59,9 @@ def main() -> None:
                     )
                     + "\n"
                 )
-        result[kind] = bench.score_all(
-            [q for q in seqs if (root / q.name).is_dir()], ["live"], root, {}
-        )
+        # not named "live": the bench would then pick the file to score itself
+        scores = bench.score_all([q for q in seqs if (root / q.name).is_dir()], ["path"], root, {})
+        result[kind] = {q: {"live": s["path"]} for q, s in scores.items()}
     json.dump(result, open(sys.argv[1], "w"), indent=1, default=str)
     print("written", sys.argv[1])
 

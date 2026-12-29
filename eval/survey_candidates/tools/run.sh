@@ -1,7 +1,7 @@
 #!/bin/zsh
 # usage: run.sh <bin dir> <label> [settings...]  -> out/<label>/{L,F}_<rec>_<seed>.txt
 B=/private/tmp/claude-501/s/902072571976/scratchpad/cand
-C="/Users/bejung/Documents/01 Studium/Master ETH-UZH/Kurse/VAMR - Vision Algorithms for Mobile Robotics (UZH)/4 Projekt/Mini-Project 2026 - Smartphone VIO/code"
+C="${0:A:h:h:h:h}"   # this repository
 D="$C/../data/raw"; bin=$1; l=$2; shift 2; o=$B/out/$l; mkdir -p $o
 jobs=0
 for r in advio-15 9559250e9a 76f5cdbb01 iphone-lego1 iphone-lego2 iphone-lego3 iphone-pots1 iphone-pots2; do for s in 0 1 2 3 4; do

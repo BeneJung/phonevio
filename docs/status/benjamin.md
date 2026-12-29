@@ -3,9 +3,10 @@
 **Updated:** 2026-12-29
 
 ## Working on
-- Final report (Overleaf): one column, 7 pages, build-14 numbers throughout
+- Final report (Overleaf): one column, 8 pages, build-14 numbers throughout
 - `eval/report/`: the scripts behind the report's tables and figures, now with the ORB-SLAM3 and
-  DM-VIO runs, the shifted IMU clock and the lever-arm comparison (this branch)
+  DM-VIO runs, the shifted IMU clock and the lever-arm comparison (this
+  branch, merged with main)
 
 ## Blocked by
 - –
