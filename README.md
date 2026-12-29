@@ -12,7 +12,7 @@ Peter Lehmann.
 | [phonevio-app](https://github.com/BeneJung/phonevio-app) | the app's source code (Swift) |
 | this repository | the demo below, the laptop tools, the benchmark behind the report, the development log |
 
-The report calls the method PhoneVIO; the code and the docs here call it Our VIO.
+The method is called PhoneVIO, as in the report; folders, code and older docs still call it Our VIO.
 
 ## The demo (about 5 minutes)
 
@@ -21,8 +21,9 @@ shelves, posters; not bare walls), and something to mark a spot on the floor. We
 iPhone 16 and a 16 Pro. LiDAR is not needed.
 
 **1. Install.** Get [PhoneVIO from the App Store](https://apps.apple.com/app/phonevio/id6845967204).
-You need **version 1.1.0 (build 16)**. If the App Store still offers 1.0.1, that
-older version has no tutorial and less accurate results: [build 1.1.0 yourself](#build-the-app-yourself).
+The submitted version is **1.1.1 (build 17)**. If the App Store still offers 1.1.0, take it: it computes
+the same and only shows the method's older name, Our VIO. You can also
+[build 1.1.1 yourself](#build-the-app-yourself).
 
 **2. Start.** Open the app and allow the camera. On the first launch a tutorial leads through one
 recording; a few seconds of walking are enough for it. You can open it again in Settings (the gear).
@@ -82,7 +83,7 @@ result from them: see step 7 of [Reproduce the report](#reproduce-the-report).
 ### Build the app yourself
 
 20 to 30 minutes the first time. You need a Mac with Xcode 27 (we built with 27.2 and 27.3), an
-Apple ID, and the iPhone on a cable. `main` holds build 16, the submitted version.
+Apple ID, and the iPhone on a cable. `main` holds build 17, the submitted version.
 
 ```bash
 git clone https://github.com/BeneJung/phonevio-app.git ../app/PhoneVIO
@@ -213,8 +214,8 @@ Thresholds, acceptance rules, the run folder and how each step was checked:
 
 **Which odometry** (`--engine`). `orbslam3` (the default) runs ORB-SLAM3 in Docker. `own`
 runs `src/phonevio/vio`, the Python prototype of our own odometry as of 27 Nov 2026, without
-Docker. It is not developed further here: the app's Our VIO (Swift) has changed since, so the
-prototype's numbers are not the app's; numbers for Our VIO come from the app
+Docker. It is not developed further here: the app's PhoneVIO (Swift) has changed since, so the
+prototype's numbers are not the app's; numbers for PhoneVIO come from the app
 ([docs/OWN_VIO.md](docs/OWN_VIO.md)).
 
 **Measuring drift.** Record a loop that ends at the start, then
@@ -290,8 +291,9 @@ Convention, same as Kalibr: `t_imu = t_cam + td`.
 ## Reproduce the report
 
 State of 23 Dec 2026. The report's numbers for PhoneVIO's final path come from **build 14** of
-the app (phonevio-app commit `b0bbd41`). The submitted build 16 runs the same code: only the link to
-the source code in the app and the build number differ. The numbers were computed on a Linux PC from the app's Swift
+the app (phonevio-app commit `b0bbd41`). The submitted build 17 (version 1.1.1) computes the
+same: only the link to the source code, the version and build number, and the texts that show the
+method's name differ. The numbers were computed on a Linux PC from the app's Swift
 sources. The commands below run the same sources on a Mac (Xcode command-line tools needed), so
 expect small differences. Not everything in the report can be computed again from this repository
 yet; [What is still missing](#what-is-still-missing) lists the gaps.
@@ -418,7 +420,7 @@ for those.
 
 ## Compare methods on one recording
 
-One command scores Our VIO and ORB-SLAM3 on the same recording, aligned the same way, so any two
+One command scores PhoneVIO and ORB-SLAM3 on the same recording, aligned the same way, so any two
 recordings or versions can always be compared, also without the app:
 
 ```bash
@@ -428,7 +430,7 @@ uv run phonevio compare runs/74f9907916 --methods "" \
     --load app=<recording>/phone_vio/trajectory.txt --load old=<an older run>.txt
 ```
 
-- `pass`: Our VIO after a recording (the app's `scripts/final_check`, built from `app/PhoneVIO`;
+- `pass`: PhoneVIO after a recording (the app's `scripts/final_check`, built from `app/PhoneVIO`;
   `--pass-binary` takes one built from another app branch).
 - `cpp`: upstream C++ ORB-SLAM3, mono-inertial: the native Mac build in
   `~/.orbslam3-upstream/reference/bin` when it is there, else the Docker image (`phonevio setup`).
