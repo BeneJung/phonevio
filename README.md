@@ -398,8 +398,6 @@ for those.
 
 ### What is still missing
 
-- The original ORB-SLAM3 and DM-VIO runs behind Table 2 are gone; only their scores remain
-  ([`eval/report/data/`](eval/report/data)). New runs give similar numbers, not identical ones.
 - A README beside the recordings on Polybox.
 
 ## Compare methods on one recording
