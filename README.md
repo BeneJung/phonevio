@@ -21,8 +21,7 @@ shelves, posters; not bare walls), and something to mark a spot on the floor. We
 iPhone 16 and a 16 Pro. LiDAR is not needed.
 
 **1. Install.** Get [PhoneVIO from the App Store](https://apps.apple.com/app/phonevio/id6845967204).
-The submitted version is **1.1.1 (build 17)**. If the App Store still offers 1.1.0, take it: it computes
-the same and only shows the method's older name, Our VIO. You can also
+The submitted version is **1.1.1 (build 17)**. You can also
 [build 1.1.1 yourself](#build-the-app-yourself).
 
 **2. Start.** Open the app and allow the camera. On the first launch a tutorial leads through one
