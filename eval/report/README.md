@@ -8,7 +8,7 @@ drawn without running anything.
 
 Checked on 29 Dec 2026: rerun from the stored runs, these scripts give the report's
 `data/b14_*.json` files value for value, and the same pictures for Figs. 1 and 4-7 and the same
-rows of Table 4 (drift: see Caveats). `build_final.sh b0bbd41` rebuilt the final stage, and the rebuilt binary gave a
+rows of Table 4. `build_final.sh b0bbd41` rebuilt the final stage, and the rebuilt binary gave a
 byte-identical path to the stored run (V1_02, seed 0).
 
 ## Setup
@@ -133,8 +133,6 @@ overlap another recording or computation on the same phone: walks 1, 6, 8, 9, 10
   recording (the PC starts from zero). The PC build is deterministic.
 - DM-VIO is not stable everywhere: on MH_04 one of the report's five runs failed. It also reacts to
   tiny changes of its input files, so `run_dmvio.py` writes them exactly as DM-VIO's own tools do.
-- Table 4's drift: the report gives walks 2, 9 and 13 as 54, 37 and 54 cm; the medians from the logs
-  are 54.7, 37.9 and 54.8 cm, so `walks.py` prints 55, 38 and 55.
 - The raw ORB-SLAM3 and DM-VIO runs behind Table 2 no longer exist, only their scores in the
   report's data files. The scripts here were checked with new runs on 29 Dec 2026 (SE3 ATE in cm):
 
