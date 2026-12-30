@@ -27,6 +27,18 @@ uv run python -I eval/bench/prepare.py tumvi <datasets>/dataset-room1_512_16  # 
 uv run python -I eval/bench/prepare.py phone ../data/raw/stray-se/76f5cdbb01  # -> runs/76f5cdbb01
 ```
 
+Hilti SLAM Challenge (handheld, the sequences with dense ground truth; ROS1 bags from Hugging
+Face, CC BY-NC-SA 3.0): `hilti_to_asl.py` writes an ASL folder with cam0, the IMU, the
+ground truth and ORB-SLAM3's settings, then `prepare.py hilti` as above:
+
+```bash
+uv run python -I eval/bench/hilti_to_asl.py exp14_basement_2.bag calib_3_cam0-1-camchain-imucam.yaml \
+    exp14_basement_2_imu.txt <data>/hilti/asl/exp14_basement_2
+uv run python -I eval/bench/hilti_to_asl.py UZH_Tracking_Area_Run_2.bag calibration.yaml \
+    UZH_Tracking_Area_Run_2_imu.txt <data>/hilti/asl/uzh_tracking_area_2 --half   # 2021: 1440x1080
+uv run python -I eval/bench/prepare.py hilti <data>/hilti/asl/exp14_basement_2   # -> runs/hilti-exp14_basement_2
+```
+
 EuRoC and TUM-VI take upstream's `Examples/Monocular-Inertial/{EuRoC,TUM-VI}.yaml` from
 `~/.orbslam3-upstream` (or `--examples`). Phones go through `phonevio run --engine own`.
 A sequence that lacks a part is skipped for the methods that need it, with the reason printed.
@@ -56,6 +68,21 @@ IMU's; they are moved to the camera centre with `t_imu_cam` of the export before
 `live` is scored from `run<k>.txt.live`. `run<k>.txt` has the scale fitted over the whole run at
 the stop, so it is not causal; its ATE is in `scores.json` as `se3_at_stop`. Until 22 Dec 2026
 the `live` column was that second value.
+
+**RPG toolbox scores** (21 Dec 2026, beside the others; the gate does not use them):
+- *4-DoF ATE*: ATE RMSE after aligning only yaw and translation, the standard for VIO,
+  which observes gravity (Zhang and Scaramuzza 2018, `posyaw` in rpg_trajectory_evaluation).
+  Up in the reference: z for EuRoC and TUM-VI, y for ARKit (`up:` in `sets.yaml` overrides,
+  `up: none` turns it off). Up in a trajectory: fitted from its poses and the export's
+  accelerometer (scale, bias and gravity by least squares, `evaluate.gravity_up`), since
+  ORB-SLAM3 writes poses relative to its first keyframe. No plausible gravity (|g| off by
+  more than 0.5 m/s², e.g. a live run that started many maps): no 4-DoF ATE.
+- *Relative error* (%): as the RPG toolbox, for every pose the pose where the reference has
+  gone d further, the translation error of the relative pose in % of d, mean over the poses;
+  d = 10, 20, 30, 40, 50 % of the reference's path (whole metres; 0.1 m under 10 m); the
+  score is the mean over the five lengths, none if a length has no pair. Needs the
+  reference's orientations: `make_export.py` writes them since 21 Dec (8 columns, as the
+  phone exports already had).
 
 **Gate** (`--baseline`): a (sequence, method) is `worse` when its new median lies above the
 baseline's largest run (beyond the spread over seeds, plus 0.1 cm) or its coverage fell by more

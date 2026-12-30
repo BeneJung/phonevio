@@ -56,6 +56,92 @@ def umeyama(src: np.ndarray, dst: np.ndarray, with_scale: bool):
     return s, R, mu_d - s * R @ mu_s
 
 
+def _turn_onto_z(up: np.ndarray) -> np.ndarray:
+    """A rotation that takes the unit vector `up` onto +z (shortest turn)."""
+    up = np.asarray(up, dtype=float) / np.linalg.norm(up)
+    v, c = np.cross(up, [0.0, 0.0, 1.0]), float(up[2])
+    if np.linalg.norm(v) < 1e-12:
+        return np.eye(3) if c > 0 else np.diag([1.0, -1.0, -1.0])
+    K = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]])
+    return np.eye(3) + K + K @ K / (1 + c)
+
+
+def align_4dof(src: np.ndarray, dst: np.ndarray, up_src: np.ndarray, up_dst: np.ndarray):
+    """The 4-DoF transform dst ~ R src + t of visual-inertial odometry: gravity is observable,
+    so only the turn about it (yaw) and the translation are free (Zhang and Scaramuzza 2018,
+    "A Tutorial on Quantitative Trajectory Evaluation for Visual(-Inertial) Odometry").
+    `up_src`, `up_dst`: the up direction (against gravity) in each frame. Returns (R, t)."""
+    A, B = _turn_onto_z(up_src), _turn_onto_z(up_dst)
+    a, b = src @ A.T, dst @ B.T  # both frames level, z up
+    xa, xb = a - a.mean(0), b - b.mean(0)
+    yaw = np.arctan2(np.sum(xa[:, 0] * xb[:, 1] - xa[:, 1] * xb[:, 0]),
+                     np.sum(xa[:, 0] * xb[:, 0] + xa[:, 1] * xb[:, 1]))
+    c, s = np.cos(yaw), np.sin(yaw)
+    R = B.T @ np.array([[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]]) @ A
+    return R, dst.mean(0) - R @ src.mean(0)
+
+
+GRAVITY = 9.81  # m/s^2
+
+
+def gravity_up(t: np.ndarray, p: np.ndarray, R_w_imu: np.ndarray, imu_t: np.ndarray,
+               accel: np.ndarray, half_s: float = 0.5) -> tuple[np.ndarray | None, dict]:
+    """The up direction (against gravity) in the frame of a trajectory, found from the
+    trajectory and the accelerometer, so that any method can be scored with `align_4dof`:
+    ORB-SLAM3 writes its poses relative to the first keyframe of its map, which is not level.
+
+    The accelerometer measures f = R_w_imu^T (a - g) + b. Over a window of +-`half_s` around a
+    time, the second difference of the positions equals the triangle-weighted integral of the
+    acceleration, so with the trajectory's orientations every window gives three linear
+    equations in the trajectory's scale s, the bias b and gravity g (in the trajectory's frame):
+        K[R f] = s (p(+h) - 2 p(0) + p(-h)) + K[R] b - h^2 g.
+    Least squares over all windows, then once more without the windows whose residual is
+    above 3x the median (map restarts, jumps). On EuRoC's ground truth this finds gravity
+    within 0.01 deg and the bias of the ground truth's own estimate; the raw mean of R f alone
+    is off by 0.7-1.8 deg there because of the bias.
+
+    t (N,) s, p (N, 3), R_w_imu (N, 3, 3); imu_t (M,) s on the same clock, accel (M, 3) m/s^2.
+    Returns (unit up vector, or None when no plausible gravity is found; details)."""
+    info = {"g": float("nan"), "scale": float("nan"), "windows": 0}
+    k = (imu_t > t[0]) & (imu_t < t[-1])
+    it, f = imu_t[k], accel[k]
+    if len(it) < 10 or t[-1] - t[0] < 8 * half_s:
+        return None, info
+    # orientation of the nearest pose at each IMU sample
+    j = np.clip(np.searchsorted(t, it), 1, len(t) - 1)
+    j -= (it - t[j - 1]) < (t[j] - it)
+    R = R_w_imu[j]
+    Rf = np.einsum("nij,nj->ni", R, f)
+    dt = np.gradient(it)
+    h = half_s
+    gap = np.diff(t)
+    rows, rhs = [], []
+    for tc in np.arange(t[0] + h, t[-1] - h, h / 2):
+        inside = (t[:-1] >= tc - h) & (t[1:] <= tc + h)
+        if np.any(gap[inside] > h):  # a hole in the trajectory
+            continue
+        w = np.clip(h - np.abs(it - tc), 0.0, None) * dt
+        P = np.stack([[np.interp(x, t, p[:, d]) for d in range(3)] for x in (tc - h, tc, tc + h)])
+        A = np.zeros((3, 7))
+        A[:, 0], A[:, 1:4], A[:, 4:7] = P[2] - 2 * P[1] + P[0], np.einsum("n,nij->ij", w, R), \
+            -h * h * np.eye(3)
+        rows.append(A)
+        rhs.append(w @ Rf)
+    if len(rows) < 10:
+        return None, info
+    A, y = np.stack(rows), np.stack(rhs)
+    keep = np.ones(len(A), dtype=bool)
+    for _ in range(2):
+        x = np.linalg.lstsq(A[keep].reshape(-1, 7), y[keep].ravel(), rcond=None)[0]
+        res = np.linalg.norm(np.einsum("wij,j->wi", A, x) - y, axis=1)
+        keep = res <= 3 * np.median(res)
+    g = x[4:7]
+    info = {"g": float(np.linalg.norm(g)), "scale": float(x[0]), "windows": int(keep.sum())}
+    if abs(info["g"] - GRAVITY) > 0.5 or x[0] <= 0:
+        return None, info
+    return -g / np.linalg.norm(g), info
+
+
 VO_DRIFT_BAND_PCT = (0.1, 2.0)  # typical VO drift, % of distance travelled (VAMR L01)
 # First and last view count as the same place below this parallax: the end is then closer to the
 # start than about a quarter of the distance to the scene (tan 15 deg = 0.27). Measured: ADVIO-15

@@ -67,7 +67,8 @@ def sequence(folder: Path, root: Path | None = None) -> bench.Sequence:
     folder = folder.resolve()
     if (folder / "euroc").is_dir() or (folder / "recording").is_dir():
         name = folder.name
-        kind = "tumvi" if name.startswith("tumvi-") else (
+        # Hilti: fisheye as TUM-VI, run with ORB-SLAM3's TUM-VI example (eval/bench/prepare.py)
+        kind = "tumvi" if name.startswith(("tumvi-", "hilti-")) else (
             "euroc" if name.startswith("euroc-") else "phone")
         return bench.Sequence(name, folder, kind)
     if not _is_session(folder):

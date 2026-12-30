@@ -295,20 +295,12 @@ the app (phonevio-app commit `b0bbd41`). The submitted build 17 (version 1.1.1) 
 same: only the link to the source code, the version and build number, and the texts that show the
 method's name differ. The numbers were computed on a Linux PC from the app's Swift
 sources. The commands below run the same sources on a Mac (Xcode command-line tools needed), so
-expect small differences. Not everything in the report can be computed again from this repository
-yet; [What is still missing](#what-is-still-missing) lists the gaps.
+expect small differences.
 
-| In the report | From this repository |
-|---|---|
-| Table 2 and Fig. 6: EuRoC and TUM-VI rooms, PhoneVIO and ORB-SLAM3 | yes, steps 1-4 |
-| Table 2 and Fig. 6: TUM-VI corridors, Hilti, DM-VIO | not yet |
-| Fig. 4: top views | the trajectories yes (step 4), the plot not yet |
-| Fig. 5: relative error; the 4-DoF errors in the text | not yet |
-| Live path against ground truth (text, Figs. 4 and 5) | yes, step 5; see the note there |
-| Sec. 4.3, ablation | EuRoC and TUM-VI rooms yes, step 6; corridors not yet |
-| Table 3: return to start on the corridors | not yet |
-| Table 4: walks with our phones | recordings public, computed by the app (step 7); the table's script not yet |
-| Sec. 4.5 and Fig. 7: self-calibration, injected time offsets | not yet |
+The scripts, settings and result files behind every table and figure are in
+[`eval/report/`](eval/report/README.md), including the Linux build of the app's sources. The steps
+below are the short way for a Mac: Table 2 on EuRoC and the TUM-VI rooms (steps 1-4), the live path
+(step 5), the ablation (step 6) and our own walks (step 7).
 
 **1. The app's code beside this folder.** The benchmark compiles it.
 
@@ -376,8 +368,7 @@ uv run phonevio bench run <out>/ablation-euroc --set euroc --variants all --vari
 uv run phonevio bench run <out>/ablation-rooms --set tumvi --variants all --variants-file ablation.yaml --seeds 1
 ```
 
-These are the switches that match the report's description; the exact options of its runs are not
-recorded here.
+The report's runs used the same switches (`eval/report/jobs.py`).
 
 **7. Our own walks** (Table 4). The recordings are on
 [Polybox](https://polybox.ethz.ch/index.php/s/DyRzDpMrLqCRWHn): `Recordings Peter` (iPhone 16 Pro)
@@ -407,16 +398,9 @@ for those.
 
 ### What is still missing
 
-| Needed for | Missing here |
-|---|---|
-| All tables and figures | the result files behind the report, and the scripts that turn them into its tables and figures |
-| Final path as the report computed it | the Linux build of the app's sources and its video reader |
-| DM-VIO in Table 2, Table 3 and Fig. 5 | the scripts and settings that run DM-VIO (commit e306328) |
-| TUM-VI corridors (Tables 2 and 3, Sec. 4.3) | corridor support in `eval/bench/prepare.py` and `sets.yaml`; the script for the return-to-start error |
-| Hilti in Table 2 | the converter, its sequences in the benchmark, and ORB-SLAM3's settings with 3000 features (branch `bene/4dof-ate` has the first two) |
-| 4-DoF error and Fig. 5 | the 4-DoF and relative errors in the benchmark (branch `bene/4dof-ate`) |
-| Sec. 4.5 and Fig. 7 | the script that shifts the IMU clock, and the one that compares the estimates with the calibration |
-| Table 4 | the script that reads the walks' results, and a README beside the recordings |
+- The original ORB-SLAM3 and DM-VIO runs behind Table 2 are gone; only their scores remain
+  ([`eval/report/data/`](eval/report/data)). New runs give similar numbers, not identical ones.
+- A README beside the recordings on Polybox.
 
 ## Compare methods on one recording
 

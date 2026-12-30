@@ -24,6 +24,11 @@ sequences:
   room4: {folder: tumvi-room4, kind: tumvi}
   room5: {folder: tumvi-room5, kind: tumvi}
   room6: {folder: tumvi-room6, kind: tumvi}
+  # Hilti SLAM Challenge, handheld, the sequences with dense 6-DoF ground truth (21 Dec 2026):
+  # eval/bench/hilti_to_asl.py, then prepare.py hilti. Fisheye cam0 as TUM-VI; ground truth
+  # level with z up (checked with its own orientation and the accelerometer: within 0.2 deg)
+  hilti-exp14: {folder: hilti-exp14_basement_2, kind: tumvi}
+  hilti-uzh2: {folder: hilti-uzh_tracking_area_2, kind: tumvi}
   # The test set's phone recordings (OWN_VIO.md, "Test set"); references are ARKit or
   # ORB-SLAM3 there, so only for information
   advio-15: {kind: phone}
@@ -47,6 +52,7 @@ sets:
   quick: [MH_01, V1_01, room1, 76f5cdbb01, 9559250e9a, iphone-pots1]
   euroc: [MH_01, MH_02, MH_03, MH_04, MH_05, V1_01, V1_02, V1_03, V2_01, V2_02, V2_03]
   tumvi: [room1, room2, room3, room4, room5, room6]
+  hilti: [hilti-exp14, hilti-uzh2]
   phones: [advio-15, 9559250e9a, 76f5cdbb01, iphone-lego1, iphone-lego2, iphone-lego3,
            iphone-pots1, iphone-pots2, 5027634d8d, 74f9907916, 77140aa721, c4f26ee668,
            ae44866562, 1b44435d50]
