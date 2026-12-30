@@ -4,10 +4,10 @@
 
 gap = distance between the first and last position of a path (final, live, ARKit). drift = how far the
 path had moved when the start was recognised again, before the loop was closed: the median over all
-matches between the first and the last 15 s in the phone's log (none: no such match), and the
-largest single value. after_stop_s is the time from the stop to the result (summary.json
-"total_s"). Results: data/b14_walks.json, with the table's walk numbers and ARKit's columns
-(walks_arkit.py) added.
+matches between the end and the beginning in the phone's log, i.e. those that span more than 60 % of
+the recording (none: no such match), and the largest single value. after_stop_s is the time from the
+stop to the result (summary.json "total_s"). Results: data/b14_walks.json, with the table's walk
+numbers and ARKit's columns (walks_arkit.py) added.
 """
 
 from __future__ import annotations
@@ -41,9 +41,9 @@ def walk_row(d: Path) -> dict:
     lf, gf = length_and_gap(final[:, 1:4])
     ll, gl = length_and_gap(live[:, 1:4])
     la, ga = length_and_gap(arkit)
-    # "loop a s -> b s: ... drift x m": from the first to the last 15 s it ties the end to the start
+    # "loop a s -> b s: ... drift x m": over more than 60 % of the recording it ties the end to the start
     loops = [tuple(float(x) for x in m.groups()) for m in map(LOOP.search, s["log"]) if m]
-    end_loops = [lp for lp in loops if lp[0] < 15 and lp[1] > dur + s.get("preroll_s", 0) - 15]
+    end_loops = [lp for lp in loops if lp[1] - lp[0] > 0.6 * s["duration_s"]]
     drifts = [100 * lp[2] for lp in end_loops]
     drift = float(np.median(drifts)) if drifts else None
     return dict(

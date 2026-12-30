@@ -41,7 +41,7 @@
   "arkit_over_ours": 1.013,
   "table_walk": 2,
   "phone": "iPhone 16 Pro",
-  "drift_cm": 55,
+  "drift_cm": 54,
   "drift_pct": 1.8,
   "drift_max_cm": 57
  },
@@ -202,7 +202,7 @@
   "arkit_over_ours": 0.987,
   "table_walk": 9,
   "phone": "iPhone 16",
-  "drift_cm": 38,
+  "drift_cm": 37,
   "drift_pct": 0.4,
   "drift_max_cm": 41
  },
@@ -296,7 +296,7 @@
   "table_walk": 13,
   "phone": "iPhone 16",
   "note": "recomputed on the phone 22 Dec 18:49-18:53, nothing else running",
-  "drift_cm": 55,
+  "drift_cm": 54,
   "drift_pct": 0.6,
   "drift_max_cm": 55
  }
