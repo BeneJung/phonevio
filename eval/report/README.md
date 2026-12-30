@@ -128,8 +128,9 @@ overlap another recording or computation on the same phone: walks 1, 6, 8, 9, 10
   `6afb319`. The report uses the corrected runs (`out/livefix`, strictly live `.txt.live`). Phone
   recordings were never affected.
 - The phone's own computation is not fully repeatable. Walk 5, computed twice on build 14 from
-  byte-identical inputs, gave different paths (end gaps of 152 and 127 cm). The cause was not
-  traced. The PC build is deterministic.
+  byte-identical inputs, gave different paths (end gaps of 152 and 127 cm). According to the
+  logs, the cause is probably that the phone starts from the camera delay it measured in the previous
+  recording (the PC starts from zero). The PC build is deterministic.
 - DM-VIO is not stable everywhere: on MH_04 one of the report's five runs failed. It also reacts to
   tiny changes of its input files, so `run_dmvio.py` writes them exactly as DM-VIO's own tools do.
 - Table 4's drift: the report gives walks 2, 9 and 13 as 54, 37 and 54 cm; the medians from the logs
