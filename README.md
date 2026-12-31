@@ -21,8 +21,8 @@ shelves, posters; not bare walls), and something to mark a spot on the floor. We
 iPhone 16 and a 16 Pro. LiDAR is not needed.
 
 **1. Install.** Get [PhoneVIO from the App Store](https://apps.apple.com/app/phonevio/id6845967204).
-The submitted version is **1.1.1 (build 17)**. You can also
-[build 1.1.1 yourself](#build-the-app-yourself).
+The submitted version is **1.1.2 (build 18)**. You can also
+[build 1.1.2 yourself](#build-the-app-yourself).
 
 **2. Start.** Open the app and allow the camera. On the first launch a tutorial leads through one
 recording; a few seconds of walking are enough for it. You can open it again in Settings (the gear).
@@ -82,7 +82,7 @@ result from them: see step 7 of [Reproduce the report](#reproduce-the-report).
 ### Build the app yourself
 
 20 to 30 minutes the first time. You need a Mac with Xcode 27 (we built with 27.2 and 27.3), an
-Apple ID, and the iPhone on a cable. `main` holds build 17, the submitted version.
+Apple ID, and the iPhone on a cable. `main` holds build 18, the submitted version.
 
 ```bash
 git clone https://github.com/BeneJung/phonevio-app.git ../app/PhoneVIO
@@ -290,9 +290,9 @@ Convention, same as Kalibr: `t_imu = t_cam + td`.
 ## Reproduce the report
 
 State of 23 Dec 2026. The report's numbers for PhoneVIO's final path come from **build 14** of
-the app (phonevio-app commit `b0bbd41`). The submitted build 17 (version 1.1.1) computes the
-same: only the link to the source code, the version and build number, and the texts that show the
-method's name differ. The numbers were computed on a Linux PC from the app's Swift
+the app (phonevio-app commit `b0bbd41`). The submitted build 18 (version 1.1.2) computes the
+same: only the link to the source code, the version and build number, the texts that show the
+method's name, and the screen staying on while recording differ. The numbers were computed on a Linux PC from the app's Swift
 sources. The commands below run the same sources on a Mac (Xcode command-line tools needed), so
 expect small differences.
 
